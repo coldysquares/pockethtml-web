@@ -24,6 +24,8 @@ Working plan for making Nick's apps one place he can open from his phone, with p
 
 - 2026-11-08: Every home tile was checked against Nick's Vercel project list (team nickberghane-8228s-projects) and, where the code is public, against the repo. NickOS is restored at nickos.app (nickos.vercel.app is someone else's). Clip Studio is restored as Clipwave Studio at clipwave-studio.vercel.app (clip-studio.vercel.app is someone else's). Local Tools is removed: local-tools.vercel.app is someone else's, and Nick's own local-tools project (local-tools-zeta.vercel.app) has no live page. The hiring site project (nick-berghane-hiring) also serves nickberghane.com. Never infer an address from a project name; take it from the project's domains.
 
+- 2026-11-28: Every tile tested at phone size in a real browser: all 27 load. PocketMP3 transcription hung after the model download (GPU path); fixed in pocket-mp3 to use the CPU path, tested with a speech MP3 (about 9 s). Home now opens to 9 tested tools (`"home"` order in the registry), the 3 newest files, and one Everything else button for the rest. Login-gated apps (NickOS, STATERoom, Rhinoceros, Packet Now, Task Keeper) were not tested past their sign-in screens.
+
 ## Offline survey (2026-11-07, from the live pages)
 - Have a service worker: PocketPDF, PocketMP3, Aether Alchemist, Systems & Chaos Lab, Rhinoceros. Only PocketPDF and PocketMP3 are marked offline so far; the other three need a check.
 - No service worker (need signal): Pitchback, Tabbycat, Local Songbook, Slopscore Lab, TED LAB, Wollohy Playground, Wollohy archive, Clip Studio, Local Tools, Wiki Constellation, Astrograph, GUVs, Saperli Popette, STATERoom, NickOS, Packet Now, Task Keeper.

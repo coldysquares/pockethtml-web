@@ -51,6 +51,7 @@
     .legend span::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
     .legend .l-offline::before { background: var(--accent); }
     .legend .l-building::before { background: #ffc46b; }
+    .everything-toggle { margin-top: 18px; width: 100%; min-height: 46px; border: 1px dashed var(--line); border-radius: 14px; background: transparent; color: var(--muted); font-weight: 800; font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
   </style>
 </head>
 <body>
@@ -131,6 +132,7 @@
       top.append(name, el('span', 'badge ' + (t.status || ''), t.status || ''));
       card.append(top);
       if (t.description) card.append(el('div', 'card-desc', t.description));
+      if (t.note) card.append(el('div', 'card-meta', t.note));
       const meta = [];
       if (t.version) meta.push('v' + t.version);
       if (t.updated) meta.push('updated ' + t.updated);
@@ -169,6 +171,16 @@
       groupsEl.append(box);
     }
 
+    let showAllFiles = false;
+    let showEverything = false;
+    function moreButton(label, onClick) {
+      const a = tile(label, '', '…', '');
+      a.querySelector('.tile-icon').className = 'tile-icon new';
+      a.setAttribute('role', 'button'); a.tabIndex = 0;
+      a.addEventListener('click', e => { e.preventDefault(); onClick(); });
+      return a;
+    }
+
     let draftsOf = new Map();
     function family(text) {
       return String(text || '').toLowerCase()
@@ -203,9 +215,24 @@
         .filter(d => matches(q, d.title, d.name));
       draftsOf = new Map([...fams.entries()].filter(([k]) => toolKeys.has(k)));
 
-      const docItems = mine.map(d => view === 'grid'
+      const toolItem = t => view === 'grid'
+        ? tile(t.name, hrefOf(t), t.icon, t.status === 'building' ? 'building' : offline(t) ? 'offline' : '')
+        : toolCard(t);
+
+      // Home opens to the tools that were tested and work. Everything else sits behind one button.
+      const homeTools = q ? [] : tools.filter(t => t.home).sort((a, b) => a.home - b.home);
+      if (homeTools.length) section('YOUR TOOLS', homeTools.map(toolItem));
+
+      // Files: the newest few on Home, the rest one tap away.
+      const FILES_ON_HOME = 3;
+      const shownDocs = q || showAllFiles ? mine : mine.slice(0, FILES_ON_HOME);
+      const docItems = shownDocs.map(d => view === 'grid'
         ? tile(d.title || d.name, 'edit/?doc=' + encodeURIComponent(d.id), '', '')
         : docCard(d));
+      if (!q && mine.length > FILES_ON_HOME) {
+        const more = moreButton(showAllFiles ? 'Fewer files' : 'All ' + mine.length + ' files', () => { showAllFiles = !showAllFiles; render(); });
+        docItems.push(more);
+      }
       if (view === 'grid' && !q) {
         const up = tile('Upload HTML', '', '⇪', '');
         up.querySelector('.tile-icon').className = 'tile-icon new';
@@ -214,20 +241,27 @@
         docItems.unshift(up);
         docItems.unshift((() => { const a = tile('New HTML', 'edit/?new=1', '+', ''); a.querySelector('.tile-icon').className = 'tile-icon new'; return a; })());
       }
-      section('YOUR HTML', docItems);
+      section('YOUR FILES', docItems);
 
-      const groups = registry.groups && registry.groups.length ? registry.groups : [['', 'TOOLS']];
-      const placed = new Set();
-      groups.forEach(([tag, title]) => {
-        const items = tools.filter(t => !placed.has(t.id) && (tag === '' || (t.tags || [])[0] === tag));
-        items.forEach(t => placed.add(t.id));
-        section(title, items.map(t => view === 'grid'
-          ? tile(t.name, hrefOf(t), t.icon, t.status === 'building' ? 'building' : offline(t) ? 'offline' : '')
-          : toolCard(t)));
-      });
-      section('OTHER', tools.filter(t => !placed.has(t.id)).map(t => view === 'grid' ? tile(t.name, hrefOf(t), t.icon, '') : toolCard(t)));
+      const rest = q ? tools : tools.filter(t => !t.home);
+      if (!q) {
+        const btn = el('button', 'everything-toggle', (showEverything ? 'Hide' : 'Everything else') + ' · ' + rest.length + ' apps');
+        btn.type = 'button';
+        btn.addEventListener('click', () => { showEverything = !showEverything; render(); });
+        groupsEl.append(btn);
+      }
+      if (q || showEverything) {
+        const groups = registry.groups && registry.groups.length ? registry.groups : [['', 'TOOLS']];
+        const placed = new Set();
+        groups.forEach(([tag, title]) => {
+          const items = rest.filter(t => !placed.has(t.id) && (tag === '' || (t.tags || [])[0] === tag));
+          items.forEach(t => placed.add(t.id));
+          section(title, items.map(toolItem));
+        });
+        section('OTHER', rest.filter(t => !placed.has(t.id)).map(toolItem));
+      }
 
-      document.getElementById('count').textContent = (registry.tools || []).length + ' tools · ' + mine.length + ' html';
+      document.getElementById('count').textContent = homeTools.length && !q ? homeTools.length + ' tools · ' + mine.length + ' files' : (registry.tools || []).length + ' tools · ' + mine.length + ' files';
       if (!groupsEl.children.length) groupsEl.append(el('p', 'note', q ? 'Nothing matches.' : 'Nothing here yet.'));
     }
 

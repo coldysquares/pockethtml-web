@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-19",
+  "updated": "2026-11-28",
   "statuses": [
     "live",
     "building",
@@ -20,7 +20,8 @@
       ],
       "added": "2026-11-01",
       "updated": "2026-11-01",
-      "icon": "🎚"
+      "icon": "🎚",
+      "home": 4
     },
     {
       "id": "last-call",
@@ -50,7 +51,8 @@
       ],
       "added": "2026-11-07",
       "updated": "2026-11-07",
-      "icon": "🌃"
+      "icon": "🌃",
+      "home": 6
     },
     {
       "id": "tape-deck",
@@ -65,7 +67,8 @@
       ],
       "added": "2026-11-07",
       "updated": "2026-11-07",
-      "icon": "📼"
+      "icon": "📼",
+      "home": 5
     },
     {
       "id": "pocketcolor",
@@ -80,7 +83,8 @@
       ],
       "added": "2026-11-19",
       "updated": "2026-11-19",
-      "icon": "🎨"
+      "icon": "🎨",
+      "home": 9
     },
     {
       "id": "pockethtml",
@@ -94,7 +98,8 @@
         "workbench"
       ],
       "repo": "https://github.com/coldysquares/pockethtml-web",
-      "offline": true
+      "offline": true,
+      "home": 1
     },
     {
       "id": "pocketpdf",
@@ -107,21 +112,23 @@
       "tags": [
         "workbench"
       ],
-      "offline": true
+      "offline": true,
+      "home": 2
     },
     {
       "id": "pocket-mp3",
       "name": "PocketMP3",
       "icon": "🎙",
-      "description": "Local-first audio app with on-device transcription. Song transcription upgrade in progress.",
+      "description": "Local-first audio: transcribe speech on the phone with Whisper, pull audio out of video. Transcription hang fixed Nov 28, 2026.",
       "kind": "app",
       "url": "https://pocket-mp3.vercel.app/",
-      "status": "building",
+      "status": "live",
       "tags": [
         "audio"
       ],
       "repo": "https://github.com/coldysquares/pocket-mp3",
-      "offline": true
+      "offline": true,
+      "home": 3
     },
     {
       "id": "pitchback",
@@ -135,7 +142,8 @@
         "audio"
       ],
       "repo": "https://github.com/coldysquares/pitchback-app",
-      "offline": true
+      "offline": true,
+      "home": 7
     },
     {
       "id": "tabbycat",
@@ -148,7 +156,8 @@
       "tags": [
         "music"
       ],
-      "repo": "https://github.com/coldysquares/tabbycat"
+      "repo": "https://github.com/coldysquares/tabbycat",
+      "home": 8
     },
     {
       "id": "local-songbook",
@@ -160,7 +169,8 @@
       "status": "live",
       "tags": [
         "music"
-      ]
+      ],
+      "note": "Second songbook, same job as Tabbycat."
     },
     {
       "id": "slopscore-lab",
@@ -251,7 +261,8 @@
       "tags": [
         "research"
       ],
-      "repo": "https://github.com/coldysquares/guvs"
+      "repo": "https://github.com/coldysquares/guvs",
+      "note": "Also inside GUVs."
     },
     {
       "id": "astrograph",
@@ -264,7 +275,8 @@
       "tags": [
         "research"
       ],
-      "repo": "https://github.com/coldysquares/aster-graf"
+      "repo": "https://github.com/coldysquares/aster-graf",
+      "note": "Aster Graf genealogy; also inside GUVs."
     },
     {
       "id": "guvs",
@@ -315,7 +327,8 @@
       "tags": [
         "systems"
       ],
-      "repo": "https://github.com/coldysquares/zweff-workspace"
+      "repo": "https://github.com/coldysquares/zweff-workspace",
+      "note": "Needs your workspace key."
     },
     {
       "id": "nickos",
@@ -328,7 +341,8 @@
       "tags": [
         "systems"
       ],
-      "repo": "https://github.com/coldysquares/nickos"
+      "repo": "https://github.com/coldysquares/nickos",
+      "note": "Needs your login."
     },
     {
       "id": "rhinoceros",
@@ -341,7 +355,8 @@
       "tags": [
         "systems"
       ],
-      "repo": "https://github.com/coldysquares/rhinoceros"
+      "repo": "https://github.com/coldysquares/rhinoceros",
+      "note": "Needs your control-room key."
     },
     {
       "id": "packet-now",
@@ -354,7 +369,8 @@
       "tags": [
         "systems"
       ],
-      "repo": "https://github.com/coldysquares/packet-now"
+      "repo": "https://github.com/coldysquares/packet-now",
+      "note": "Needs your email sign-in."
     },
     {
       "id": "task-keeper",
@@ -367,7 +383,8 @@
       "tags": [
         "systems"
       ],
-      "repo": "https://github.com/coldysquares/task-keeper-mvp"
+      "repo": "https://github.com/coldysquares/task-keeper-mvp",
+      "note": "Needs your access code."
     }
   ],
   "groups": [
