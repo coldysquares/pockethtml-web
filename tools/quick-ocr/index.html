@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Quick OCR</title>
+    <!-- Pull Tesseract strictly client-side -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        :root {
+            --bg: #111111;
+            --surface: #222222;
+            --border: #333333;
+            --text: #e0e0e0;
+            --accent: #d97736; /* Tape deck orange */
+            --accent-hover: #b86229;
+        }
+        body {
+            background: var(--bg); color: var(--text);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0; padding: 16px; box-sizing: border-box;
+            display: flex; flex-direction: column; gap: 16px;
+            min-height: 100vh;
+        }
+        * { box-sizing: border-box; }
+        h1 { font-size: 1.2rem; margin: 0; text-transform: uppercase; letter-spacing: 1px; color: var(--accent); font-weight: 700; }
+        .header-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+        
+        button, .file-label {
+            background: var(--surface); color: var(--text); border: 1px solid var(--border);
+            padding: 14px 16px; border-radius: 6px; font-size: 1rem; cursor: pointer;
+            text-align: center; display: block; width: 100%; font-weight: 600;
+            touch-action: manipulation;
+        }
+        button:active, .file-label:active { background: #333; }
+        
+        .primary-btn { background: var(--accent); color: #fff; border: none; }
+        .primary-btn:active { background: var(--accent-hover); }
+        .primary-btn:disabled { background: #555; color: #888; cursor: not-allowed; }
+        
+        input[type="file"] { display: none; }
+        
+        #preview-container {
+            width: 100%; max-height: 250px; background: #000; border: 1px solid var(--border);
+            border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center;
+        }
+        #preview { max-width: 100%; max-height: 250px; display: none; object-fit: contain; }
+        
+        textarea {
+            width: 100%; height: 220px; background: #000; color: var(--text);
+            border: 1px solid var(--border); border-radius: 6px; padding: 12px;
+            font-size: 1rem; font-family: monospace; resize: none;
+            -webkit-appearance: none; /* fixes iOS inner shadow */
+        }
+        textarea:focus { outline: 1px solid var(--accent); }
+        
+        #status { font-size: 0.85rem; color: #888; text-align: center; min-height: 1.2em; text-transform: uppercase; letter-spacing: 0.5px; }
+        .controls { display: flex; gap: 8px; }
+        .controls button { flex: 1; }
+    </style>
+</head>
+<body>
+    <div class="header-bar">
+        <h1>Quick OCR</h1>
+    </div>
+
+    <label class="file-label">
+        + SELECT IMAGE / SNAP PHOTO
+        <input type="file" id="file-input" accept="image/*">
+    </label>
+
+    <div id="preview-container">
+        <canvas id="canvas" style="display:none;"></canvas>
+        <img id="preview" alt="Preview">
+    </div>
+    
+    <div class="controls">
+        <button id="contrast-btn" style="display:none;">B/W Contrast</button>
+        <button id="ocr-btn" class="primary-btn" style="display:none;">Extract Text</button>
+    </div>
+
+    <div id="status">Ready. Select or paste an image.</div>
+
+    <textarea id="output" placeholder="Extracted text will land here..."></textarea>
+    
+    <button id="copy-btn" style="display:none;">Copy to Clipboard</button>
+
+    <script>
+        const fileInput = document.getElementById('file-input');
+        const preview = document.getElementById('preview');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const ocrBtn = document.getElementById('ocr-btn');
+        const contrastBtn = document.getElementById('contrast-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        const output = document.getElementById('output');
+        const status = document.getElementById('status');
+
+        let currentImage = null;
+        let isHighContrast = false;
+
+        // Handle file selection
+        fileInput.addEventListener('change', (e) => processFile(e.target.files[0]));
+
+        // Handle global paste (screenshot direct to browser)
+        document.addEventListener('paste', (e) => {
+            const items = (e.clipboardData || e.originalEvent.clipboardData).items;
+            for (let index in items) {
+                const item = items[index];
+                if (item.kind === 'file' && item.type.includes('image')) {
+                    processFile(item.getAsFile());
+                    break;
+                }
+            }
+        });
+
+        function processFile(file) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                const img = new Image();
+                img.onload = () => {
+                    currentImage = img;
+                    preview.src = event.target.result;
+                    preview.style.display = 'block';
+                    ocrBtn.style.display = 'block';
+                    contrastBtn.style.display = 'block';
+                    isHighContrast = false;
+                    status.textContent = 'Image loaded. Ready to extract.';
+                    
+                    // Buffer to canvas for filters
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    ctx.drawImage(img, 0, 0);
+                };
+                img.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        contrastBtn.addEventListener('click', () => {
+            if (!currentImage) return;
+            isHighContrast = !isHighContrast;
+            
+            ctx.drawImage(currentImage, 0, 0);
+            if (isHighContrast) {
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const data = imageData.data;
+                for (let i = 0; i < data.length; i += 4) {
+                    // Quick luminosity grayscale
+                    const avg = (data[i] * 0.299 + data[i+1] * 0.587 + data[i+2] * 0.114);
+                    // Hard threshold to kill background noise on notebook paper
+                    const color = avg > 140 ? 255 : 0;
+                    data[i] = data[i+1] = data[i+2] = color;
+                }
+                ctx.putImageData(imageData, 0, 0);
+                preview.src = canvas.toDataURL();
+                status.textContent = 'High contrast applied.';
+            } else {
+                preview.src = currentImage.src;
+                status.textContent = 'Original image restored.';
+            }
+        });
+
+        ocrBtn.addEventListener('click', async () => {
+            if (!currentImage) return;
+            
+            status.textContent = 'Spinning up engine...';
+            ocrBtn.disabled = true;
+            contrastBtn.disabled = true;
+            
+            try {
+                // Pass canvas data so contrast filters are processed by Tesseract
+                const imageToProcess = isHighContrast ? canvas.toDataURL() : currentImage.src;
+                
+                const worker = await Tesseract.createWorker({
+                    logger: m => {
+                        if (m.status === 'recognizing text') {
+                            status.textContent = `Extracting: ${Math.round(m.progress * 100)}%`;
+                        } else {
+                            status.textContent = m.status;
+                        }
+                    }
+                });
+                
+                await worker.loadLanguage('eng');
+                await worker.initialize('eng');
+                const { data: { text } } = await worker.recognize(imageToProcess);
+                await worker.terminate();
+                
+                output.value = text.trim();
+                status.textContent = 'Extraction complete.';
+                copyBtn.style.display = 'block';
+            } catch (err) {
+                status.textContent = 'Error: ' + err.message;
+            } finally {
+                ocrBtn.disabled = false;
+                contrastBtn.disabled = false;
+            }
+        });
+
+        copyBtn.addEventListener('click', () => {
+            output.select();
+            document.execCommand('copy');
+            const originalText = copyBtn.textContent;
+            copyBtn.textContent = 'COPIED!';
+            setTimeout(() => copyBtn.textContent = originalText, 1500);
+        });
+    </script>
+</body>
+</html>

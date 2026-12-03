@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PocketCalm — Shame-Free Local Money & Cash Tracker</title>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <!-- Chart.js for visual net-worth & bucket breakdown -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Tesseract.js for 100% Local On-Device OCR of Account Balance Screenshots -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif']
+          },
+          colors: {
+            oat: {
+              50: '#FAF8F5',
+              100: '#F3EFEA',
+              200: '#E6DFD5',
+              300: '#D5CBBF'
+            },
+            sage: {
+              50: '#F2F7F4',
+              100: '#E1EDE6',
+              500: '#3B7A57',
+              600: '#2E6246',
+              700: '#234B35'
+            },
+            clay: {
+              100: '#FCEEE9',
+              500: '#D96B43',
+              600: '#BF5630'
+            },
+            amberwarm: {
+              100: '#FEF5E7',
+              500: '#D9822B'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #FAF8F5;
+      color: #1F2937;
+      font-family: 'Inter', sans-serif;
+    }
+    .privacy-blur .sensitive-num {
+      filter: blur(8px);
+      user-select: none;
+      transition: filter 0.2s ease;
+    }
+    .privacy-blur .sensitive-num:hover {
+      filter: blur(0px);
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #D5CBBF;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-sage-100 selection:text-sage-700">
+
+  <!-- Top Utility & Reassurance Bar -->
+  <header class="sticky top-0 z-30 bg-oat-50/95 backdrop-blur border-b border-oat-200">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-2xl bg-sage-500 text-white flex items-center justify-center font-display font-extrabold text-lg shadow-sm">
+          🌱
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-display font-extrabold text-lg sm:text-xl text-stone-900 tracking-tight">PocketCalm</h1>
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sage-100 text-sage-700">
+              <span class="w-1.5 h-1.5 rounded-full bg-sage-500"></span> 100% Local & Offline-Ready
+            </span>
+          </div>
+          <p class="text-xs text-stone-500">Zero bank logins. Zero cloud servers. Zero judgment.</p>
+        </div>
+      </div>
+
+      <!-- Right Controls: Gentle Affirmation + Privacy Blur + Backup/Export -->
+      <div class="flex items-center gap-2 flex-wrap">
+        <button id="btnPrivacyToggle" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-oat-200 text-stone-700 hover:bg-oat-100 transition flex items-center gap-1.5 shadow-sm" title="Blur dollar amounts when in public">
+          <span id="privacyIcon">👁️</span>
+          <span id="privacyLabel">Hide Numbers</span>
+        </button>
+        <button id="btnExportData" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-oat-200 text-stone-700 hover:bg-oat-100 transition flex items-center gap-1.5 shadow-sm">
+          💾 Save Backup
+        </button>
+        <label for="inputImportFile" class="cursor-pointer px-3 py-1.5 rounded-xl text-xs font-semibold bg-white border border-oat-200 text-stone-700 hover:bg-oat-100 transition flex items-center gap-1.5 shadow-sm">
+          📂 Restore
+          <input id="inputImportFile" type="file" accept=".json" class="hidden" />
+        </label>
+        <button id="btnResetDemo" type="button" class="px-2.5 py-1.5 rounded-xl text-xs font-medium text-stone-500 hover:text-stone-800 hover:bg-oat-100 transition">
+          Reset Demo
+        </button>
+      </div>
+    </div>
+
+    <!-- Primary Navigation Tabs -->
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex items-center gap-1 overflow-x-auto custom-scroll border-t border-oat-100 pt-1">
+      <button type="button" data-tab="dashboard" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-sage-500 text-sage-700 whitespace-nowrap flex items-center gap-1.5">
+        <span>🏠</span> Overview & Safe-to-Spend
+      </button>
+      <button type="button" data-tab="ocr" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-stone-600 hover:text-stone-900 whitespace-nowrap flex items-center gap-1.5">
+        <span>📸</span> Screenshot OCR & Accounts
+      </button>
+      <button type="button" data-tab="ledger" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-stone-600 hover:text-stone-900 whitespace-nowrap flex items-center gap-1.5">
+        <span>💵</span> Cash, Notes & Ledger
+      </button>
+      <button type="button" data-tab="goals" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-stone-600 hover:text-stone-900 whitespace-nowrap flex items-center gap-1.5">
+        <span>🎯</span> Money Goals
+      </button>
+      <button type="button" data-tab="learn" class="nav-tab px-4 py-2.5 text-xs sm:text-sm font-semibold border-b-2 border-transparent text-stone-600 hover:text-stone-900 whitespace-nowrap flex items-center gap-1.5">
+        <span>🧭</span> Plain-English Money Guide
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Gentle Shame-Free Banner -->
+    <section class="bg-gradient-to-r from-sage-50 via-white to-amberwarm-100/60 border border-sage-100 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+      <div class="space-y-1">
+        <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-sage-600">
+          <span>✨ No-Guilt Zone</span>
+          <span>•</span>
+          <span id="gentleTipBadge">Financial Clarity > Perfection</span>
+        </div>
+        <p id="gentleAffirmationText" class="text-sm sm:text-base font-medium text-stone-800">
+          You don't need to track every penny from 6 months ago. Looking at where you stand today is already a win.
+        </p>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnNextAffirmation" type="button" class="px-3 py-1.5 rounded-xl bg-white border border-oat-200 text-xs font-semibold text-stone-700 hover:bg-oat-100 transition shadow-sm">
+          💬 Another Reminder
+        </button>
+        <button id="btnQuickJumpOCR" type="button" class="px-3.5 py-1.5 rounded-xl bg-sage-500 text-white text-xs font-semibold hover:bg-sage-600 transition shadow-sm">
+          📸 Snap Balance Screenshot
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- TAB 1: OVERVIEW & SAFE-TO-SPEND DASHBOARD  -->
+    <!-- ========================================== -->
+    <div id="tab-dashboard" class="tab-panel space-y-6">
+      <!-- Top 4 Key Metric Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Total Liquid Money (Bank + Cash) -->
+        <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-stone-500">Total Money You Have</span>
+            <span class="text-lg">🏦</span>
+          </div>
+          <div class="my-2">
+            <div id="metricTotalLiquid" class="sensitive-num font-display font-extrabold text-2xl sm:text-3xl text-stone-900">$0.00</div>
+            <p class="text-xs text-stone-500 mt-1">Checking + Savings + Physical Cash</p>
+          </div>
+          <div class="pt-2 border-t border-oat-100 flex items-center justify-between text-xs">
+            <span class="text-stone-500">Physical Cash in hand:</span>
+            <span id="metricCashInline" class="sensitive-num font-semibold text-sage-600">$0.00</span>
+          </div>
+        </div>
+
+        <!-- Card 2: Daily "Safe-to-Spend" Number -->
+        <div class="bg-sage-50/70 rounded-2xl p-5 border border-sage-100 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-sage-700">Daily Safe-to-Spend</span>
+            <span class="text-lg">🛡️</span>
+          </div>
+          <div class="my-2">
+            <div id="metricSafeDaily" class="sensitive-num font-display font-extrabold text-2xl sm:text-3xl text-sage-700">$0.00 / day</div>
+            <p id="metricSafeSubtitle" class="text-xs text-stone-600 mt-1">After upcoming bills & goals this month</p>
+          </div>
+          <div class="pt-2 border-t border-sage-100 flex items-center justify-between text-xs">
+            <span class="text-stone-600">Free spending pool:</span>
+            <span id="metricFreePool" class="sensitive-num font-semibold text-sage-700">$0.00</span>
+          </div>
+        </div>
+
+        <!-- Card 3: Reserved for Goals & Bills -->
+        <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-stone-500">Upcoming Bills Buffer</span>
+            <button id="btnEditBillsBuffer" type="button" class="text-xs font-semibold text-sage-600 hover:underline">Edit</button>
+          </div>
+          <div class="my-2">
+            <div id="metricBillsBuffer" class="sensitive-num font-display font-extrabold text-2xl sm:text-3xl text-stone-900">$0.00</div>
+            <p class="text-xs text-stone-500 mt-1">Set aside for rent/bills left this month</p>
+          </div>
+          <div class="pt-2 border-t border-oat-100 flex items-center justify-between text-xs">
+            <span class="text-stone-500">Saved in Goals:</span>
+            <span id="metricGoalsTotalInline" class="sensitive-num font-semibold text-amberwarm-500">$0.00</span>
+          </div>
+        </div>
+
+        <!-- Card 4: Credit Cards / Owed (Gentle View) -->
+        <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-stone-500">Cards / Balances to Clear</span>
+            <span class="text-lg">💳</span>
+          </div>
+          <div class="my-2">
+            <div id="metricTotalDebt" class="sensitive-num font-display font-extrabold text-2xl sm:text-3xl text-stone-800">$0.00</div>
+            <p class="text-xs text-stone-500 mt-1">Tracked calmly—one step at a time</p>
+          </div>
+          <div class="pt-2 border-t border-oat-100 flex items-center justify-between text-xs">
+            <span class="text-stone-500">True Net Position:</span>
+            <span id="metricNetWorth" class="sensitive-num font-semibold text-stone-800">$0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Inline Bills Buffer Editor (Collapsible) -->
+      <div id="billsBufferEditor" class="hidden bg-white rounded-2xl p-4 border border-sage-500/40 shadow-sm">
+        <div class="flex flex-col sm:flex-row items-start sm:items-end justify-between gap-4">
+          <div class="space-y-1 flex-1">
+            <label for="inputMonthlyBillsLeft" class="block text-xs font-bold uppercase text-stone-700">
+              Roughly how much in mandatory bills (rent, phone, utilities, groceries) is still unpaid for the rest of this month?
+            </label>
+            <p class="text-xs text-stone-500">Don't overthink it! A rough ballpark protects you from accidentally spending rent money.</p>
+          </div>
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <input id="inputMonthlyBillsLeft" type="number" step="10" min="0" class="w-36 px-3 py-2 rounded-xl border border-oat-300 text-sm font-semibold" placeholder="650" />
+            <button id="btnSaveBillsBuffer" type="button" class="px-4 py-2 rounded-xl bg-sage-500 text-white text-xs font-semibold hover:bg-sage-600">
+              Save Buffer
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle Row: Fast Cash + Quick Log & Visual Breakdown -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 7 cols: Quick Actions + Accounts Snapshot -->
+        <div class="lg:col-span-7 space-y-6">
+          <!-- Fast Log Card -->
+          <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-display font-bold text-base text-stone-900">Quick Log: Cash, Spend, or Note</h2>
+                <p class="text-xs text-stone-500">Log what happened in 5 seconds—add a note so Future You remembers why.</p>
+              </div>
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-lg bg-oat-100 text-stone-600">Updates Balances Automatically</span>
+            </div>
+
+            <form id="formQuickEntry" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+              <div class="sm:col-span-3">
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Type</label>
+                <select id="quickEntryType" class="w-full px-3 py-2 rounded-xl border border-oat-200 bg-oat-50 text-xs sm:text-sm font-semibold text-stone-800">
+                  <option value="expense">💸 Spent Money</option>
+                  <option value="income">💰 Got Paid / Cash In</option>
+                  <option value="cash_adjust">💵 Counted Wallet Cash</option>
+                  <option value="note_only">📝 Pure Money Note</option>
+                </select>
+              </div>
+
+              <div class="sm:col-span-3">
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Amount ($)</label>
+                <input id="quickEntryAmount" type="number" step="0.01" placeholder="24.50" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm font-semibold" />
+              </div>
+
+              <div class="sm:col-span-3">
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Account / Pocket</label>
+                <select id="quickEntryAccount" class="w-full px-3 py-2 rounded-xl border border-oat-200 bg-oat-50 text-xs sm:text-sm font-medium text-stone-800"></select>
+              </div>
+
+              <div class="sm:col-span-3">
+                <label class="block text-xs font-semibold text-stone-600 mb-1">How did it feel?</label>
+                <select id="quickEntryVibe" class="w-full px-3 py-2 rounded-xl border border-oat-200 bg-oat-50 text-xs sm:text-sm font-medium text-stone-800">
+                  <option value="essential">🏠 Basic Need / Bill</option>
+                  <option value="worth_it">😊 Totally Worth It</option>
+                  <option value="stress_spend">🌧️ Stress / Tired Treat</option>
+                  <option value="future_you">🌱 Future-Me Win</option>
+                  <option value="neutral">😐 Just Life Stuff</option>
+                </select>
+              </div>
+
+              <div class="sm:col-span-9">
+                <input id="quickEntryNote" type="text" placeholder="Note (e.g., 'Sold sneakers on Marketplace +$180 cash' or 'Late nightthai food after long shift')" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm" required />
+              </div>
+
+              <div class="sm:col-span-3">
+                <button type="submit" class="w-full h-full min-h-[38px] px-4 py-2 rounded-xl bg-sage-500 hover:bg-sage-600 text-white font-semibold text-xs sm:text-sm transition shadow-sm">
+                  + Add to Ledger
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Accounts & Physical Cash Pocket Snapshot -->
+          <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-display font-bold text-base text-stone-900">Your Accounts & Cash Pockets</h2>
+                <p class="text-xs text-stone-500">Click any balance to update it manually, or upload a screenshot in the OCR tab.</p>
+              </div>
+              <button id="btnOpenNewAccountModal" type="button" class="px-3 py-1.5 rounded-xl bg-oat-100 hover:bg-oat-200 text-stone-800 text-xs font-semibold transition">
+                + Add Account / Pocket
+              </button>
+            </div>
+            <div id="dashboardAccountsList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+          </div>
+        </div>
+
+        <!-- Right 5 cols: Chart + Top Money Goals -->
+        <div class="lg:col-span-5 space-y-6">
+          <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 class="font-display font-bold text-base text-stone-900">Where Your Money Lives</h2>
+                <p class="text-xs text-stone-500">Visual snapshot across cash, checking, savings & goals</p>
+              </div>
+              <span class="text-xs font-medium text-stone-400">Live Local Chart</span>
+            </div>
+            <div class="relative h-56 w-full">
+              <canvas id="chartMoneyBreakdown"></canvas>
+            </div>
+          </div>
+
+          <!-- Mini Active Goals Preview -->
+          <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display font-bold text-base text-stone-900">Active Money Goals</h2>
+              <button id="btnJumpGoals" type="button" class="text-xs font-semibold text-sage-600 hover:underline">Manage All →</button>
+            </div>
+            <div id="dashboardGoalsPreview" class="space-y-3"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 2: SCREENSHOT OCR & ACCOUNT UPDATER    -->
+    <!-- ========================================== -->
+    <div id="tab-ocr" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 7 Cols: Upload / Test OCR & Canvas Preview -->
+        <div class="lg:col-span-7 bg-white rounded-2xl p-5 sm:p-6 border border-oat-200 shadow-sm space-y-5">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sage-100 text-sage-700">100% On-Device OCR</span>
+              <h2 class="font-display font-bold text-lg text-stone-900 mt-1">Update Balances from a Screenshot</h2>
+              <p class="text-xs sm:text-sm text-stone-600">
+                Upload a screenshot of your banking app, ATM receipt, or Venmo/CashApp screen. It reads the dollar amounts right inside your browser—your image never leaves your device.
+              </p>
+            </div>
+          </div>
+
+          <!-- Upload Dropzone + Instant Built-In Demo Screenshot Generator -->
+          <div class="border-2 border-dashed border-oat-300 rounded-2xl p-5 bg-oat-50/70 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-white border border-oat-200 mx-auto flex items-center justify-center text-2xl shadow-sm">
+              📷
+            </div>
+            <div class="space-y-1">
+              <p class="text-sm font-semibold text-stone-800">Drop a screenshot of your account balance or receipt here</p>
+              <p class="text-xs text-stone-500">Supports PNG, JPG, WEBP • Processed locally via Tesseract.js + Smart Number Detector</p>
+            </div>
+            <div class="flex flex-wrap items-center justify-center gap-2 pt-1">
+              <label for="inputOcrImage" class="cursor-pointer px-4 py-2 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+                📂 Choose Screenshot Image
+                <input id="inputOcrImage" type="file" accept="image/*" class="hidden" />
+              </label>
+              <button id="btnGenerateSampleScreenshot" type="button" class="px-3.5 py-2 rounded-xl bg-white hover:bg-oat-100 text-stone-700 border border-oat-300 text-xs sm:text-sm font-semibold transition">
+                🧪 Try Sample Bank Screenshot
+              </button>
+            </div>
+          </div>
+
+          <!-- OCR Progress & Image Preview Area -->
+          <div id="ocrPreviewContainer" class="hidden space-y-4">
+            <div class="flex items-center justify-between text-xs font-semibold text-stone-600">
+              <span id="ocrStatusLabel">Scanning image for dollar balances...</span>
+              <span id="ocrProgressPct" class="font-mono text-sage-700">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-oat-200 overflow-hidden">
+              <div id="ocrProgressBar" class="h-full bg-sage-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 items-start">
+              <div class="bg-stone-900/5 rounded-xl p-2 border border-oat-200">
+                <p class="text-[11px] font-semibold text-stone-500 mb-1.5">Uploaded Screenshot Preview:</p>
+                <canvas id="ocrPreviewCanvas" class="max-w-full h-auto rounded-lg mx-auto border border-oat-200 bg-white"></canvas>
+              </div>
+              <div class="space-y-2">
+                <p class="text-[11px] font-semibold text-stone-500">Extracted Text & Detected Dollar Figures:</p>
+                <textarea id="ocrRawTextOutput" rows="6" class="w-full p-2.5 rounded-xl border border-oat-200 bg-oat-50 text-xs font-mono text-stone-700" placeholder="OCR text will appear here..."></textarea>
+                <p class="text-[11px] text-stone-500">Tip: Click any detected dollar badge on the right to pre-fill the balance updater.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 Cols: Detected Balances & Apply to Account Form -->
+        <div class="lg:col-span-5 bg-white rounded-2xl p-5 sm:p-6 border border-oat-200 shadow-sm space-y-5 flex flex-col justify-between">
+          <div class="space-y-4">
+            <div>
+              <h3 class="font-display font-bold text-base text-stone-900">1-Click Balance Reconciliation</h3>
+              <p class="text-xs text-stone-500">Pick a detected dollar amount (or type one) to update an account and log the difference automatically.</p>
+            </div>
+
+            <!-- Detected Dollar Amounts Chips -->
+            <div class="space-y-1.5">
+              <label class="block text-xs font-semibold text-stone-600">Detected Dollar Numbers from Screenshot:</label>
+              <div id="ocrDetectedAmountsList" class="flex flex-wrap gap-2 p-3 rounded-xl bg-oat-50 border border-oat-200 min-h-[52px] items-center">
+                <span class="text-xs text-stone-400">Upload or generate a sample screenshot to see extracted dollar chips here.</span>
+              </div>
+            </div>
+
+            <!-- Apply Balance Form -->
+            <form id="formApplyOcrBalance" class="space-y-3 pt-2 border-t border-oat-100">
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Which Account Is This Screenshot For?</label>
+                <select id="ocrTargetAccount" class="w-full px-3 py-2 rounded-xl border border-oat-200 bg-oat-50 text-sm font-semibold text-stone-800"></select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">New Confirmed Balance ($)</label>
+                <input id="ocrConfirmedBalance" type="number" step="0.01" required placeholder="1420.55" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-base font-bold text-stone-900" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Snapshot Note (Optional)</label>
+                <input id="ocrSnapshotNote" type="text" placeholder="e.g., Friday paycheck landed + electric bill cleared" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm" />
+              </div>
+
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white font-semibold text-sm transition shadow-sm">
+                ✅ Update Account Balance & Log Snapshot
+              </button>
+            </form>
+          </div>
+
+          <!-- Recent Balance Snapshots History -->
+          <div class="pt-4 border-t border-oat-100 space-y-2">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-stone-500">Recent Balance Check-Ins</h4>
+            <div id="ocrSnapshotsHistory" class="space-y-2 max-h-44 overflow-y-auto custom-scroll"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 3: CASH COUNTER, NOTES & FULL LEDGER   -->
+    <!-- ========================================== -->
+    <div id="tab-ledger" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 5 Cols: Physical Cash Bill Counter + Money Journal -->
+        <div class="lg:col-span-5 space-y-6">
+          <!-- Interactive Physical Cash Bill Counter -->
+          <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <span class="px-2 py-0.5 rounded-md text-[11px] font-bold bg-amberwarm-100 text-amberwarm-500">Physical Cash Helper</span>
+                <h2 class="font-display font-bold text-base text-stone-900 mt-1">Envelope / Wallet Bill Counter</h2>
+                <p class="text-xs text-stone-500">Count the bills on your table—no mental math needed.</p>
+              </div>
+              <div class="text-right">
+                <span class="text-[11px] text-stone-400 block">Counted Total</span>
+                <span id="cashCounterTotal" class="sensitive-num font-display font-extrabold text-xl text-sage-600">$0.00</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 sm:grid-cols-3 gap-2.5" id="cashBillsGrid">
+              <!-- Populated dynamically for $100, $50, $20, $10, $5, $1 + Coins -->
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-oat-100">
+              <button id="btnClearCashCounter" type="button" class="px-3 py-2 rounded-xl bg-oat-100 hover:bg-oat-200 text-xs font-semibold text-stone-700">
+                Reset Bills
+              </button>
+              <button id="btnSyncCashToWallet" type="button" class="flex-1 py-2 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white text-xs sm:text-sm font-semibold transition shadow-sm">
+                💵 Set My Physical Cash Pocket to This Total
+              </button>
+            </div>
+          </div>
+
+          <!-- Sticky Money Notes & Reminders Wall -->
+          <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-display font-bold text-base text-stone-900">Personal Money Notes & IOUs</h3>
+                <p class="text-xs text-stone-500">Jot down who owes you cash, upcoming renewals to cancel, or P2P sales.</p>
+              </div>
+              <span class="text-lg">🗒️</span>
+            </div>
+
+            <form id="formAddStickyNote" class="flex gap-2">
+              <input id="inputStickyNoteText" type="text" required placeholder="e.g., Cancel free trial on Friday / Alex owes $25 for pizza" class="flex-1 px-3 py-2 rounded-xl border border-oat-200 text-xs sm:text-sm" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-stone-800 hover:bg-stone-900 text-white text-xs font-semibold shrink-0">
+                + Pin Note
+              </button>
+            </form>
+
+            <div id="stickyNotesWall" class="space-y-2 max-h-60 overflow-y-auto custom-scroll"></div>
+          </div>
+        </div>
+
+        <!-- Right 7 Cols: Searchable, Filterable Shame-Free Ledger -->
+        <div class="lg:col-span-7 bg-white rounded-2xl p-5 border border-oat-200 shadow-sm flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-display font-bold text-base text-stone-900">Your Local Money Ledger</h2>
+                <p class="text-xs text-stone-500">Every entry includes your real-life context note and vibe—no scary red shame alerts.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <select id="filterLedgerVibe" class="px-2.5 py-1.5 rounded-xl border border-oat-200 bg-oat-50 text-xs font-medium text-stone-700">
+                  <option value="all">All Vibes & Types</option>
+                  <option value="essential">🏠 Basic Needs</option>
+                  <option value="worth_it">😊 Totally Worth It</option>
+                  <option value="stress_spend">🌧️ Stress / Tired Treats</option>
+                  <option value="future_you">🌱 Future-Me Wins</option>
+                  <option value="snapshot">📸 OCR / Balance Check-ins</option>
+                </select>
+                <input id="searchLedgerInput" type="text" placeholder="Search notes..." class="px-3 py-1.5 rounded-xl border border-oat-200 text-xs w-36 sm:w-44" />
+              </div>
+            </div>
+
+            <div id="ledgerEntriesContainer" class="space-y-2.5 max-h-[520px] overflow-y-auto custom-scroll pr-1"></div>
+          </div>
+
+          <div class="pt-3 border-t border-oat-100 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
+            <span id="ledgerSummaryCount">0 entries logged locally</span>
+            <span>Reflection Prompt: <strong class="text-stone-700">"Did my spending match what actually mattered to me this week?"</strong></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 4: MONEY GOALS & MILESTONE TRACKER     -->
+    <!-- ========================================== -->
+    <div id="tab-goals" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 4 Cols: Create a New Goal -->
+        <div class="lg:col-span-4 bg-white rounded-2xl p-5 border border-oat-200 shadow-sm space-y-4 h-fit">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sage-100 text-sage-700">Visual Goal Builder</span>
+            <h2 class="font-display font-bold text-base text-stone-900 mt-1">Create a Money Goal</h2>
+            <p class="text-xs text-stone-500">Start tiny! A $100 "Peace of Mind Cushion" is 100x better than an unrealistic $10,000 goal you quit on.</p>
+          </div>
+
+          <form id="formCreateGoal" class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">Goal Title</label>
+              <input id="goalTitleInput" type="text" required placeholder="e.g., $500 Oh-Crap Emergency Cushion" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Target Amount ($)</label>
+                <input id="goalTargetInput" type="number" step="1" min="5" required placeholder="500" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm font-semibold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Starting Saved ($)</label>
+                <input id="goalSavedInput" type="number" step="1" min="0" value="0" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm font-semibold" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Emoji Icon</label>
+                <select id="goalEmojiInput" class="w-full px-3 py-2 rounded-xl border border-oat-200 bg-oat-50 text-sm">
+                  <option value="🛡️">🛡️ Safety Net</option>
+                  <option value="🚗">🚗 Car / Transit</option>
+                  <option value="💳">💳 Pay Off Card</option>
+                  <option value="🏖️">🏖️ Guilt-Free Fun</option>
+                  <option value="🦷">🦷 Health / Dental</option>
+                  <option value="💻">💻 Gear Upgrade</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Target Date</label>
+                <input id="goalDateInput" type="date" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-xs" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-stone-600 mb-1">Why does this matter to you?</label>
+              <input id="goalWhyInput" type="text" placeholder="So a flat tire doesn't ruin my whole month" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-xs sm:text-sm" />
+            </div>
+
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-sage-500 hover:bg-sage-600 text-white font-semibold text-sm transition shadow-sm">
+              🎯 Launch Goal
+            </button>
+          </form>
+        </div>
+
+        <!-- Right 8 Cols: Active Goal Cards with +$5 / +$20 / Custom Boost Buttons -->
+        <div class="lg:col-span-8 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 class="font-display font-bold text-lg text-stone-900">Your Money Goals & Micro-Wins</h2>
+              <p class="text-xs text-stone-500">Tap the quick-toss buttons whenever you sell something in cash or skip a delivery order.</p>
+            </div>
+          </div>
+          <div id="goalsGridContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- TAB 5: PLAIN-ENGLISH MONEY GUIDE & TOOLS   -->
+    <!-- ========================================== -->
+    <div id="tab-learn" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left 6 Cols: Interactive "Where Do I Even Start?" 4-Step Ladder & Impulse Pause Calculator -->
+        <div class="lg:col-span-6 space-y-6">
+          <!-- Impulse / "Wait, Can I Afford This?" Real-Life Simulator -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-oat-200 shadow-sm space-y-4">
+            <div>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amberwarm-100 text-amberwarm-500">Interactive Reality Check</span>
+              <h2 class="font-display font-bold text-lg text-stone-900 mt-1">"Can I Buy This Right Now Without Regret?"</h2>
+              <p class="text-xs text-stone-500">Type the price of something you're tempted to buy and your hourly pay to see what it really costs in life energy & daily budget.</p>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Item Price ($)</label>
+                <input id="simItemPrice" type="number" step="1" min="1" value="65" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-stone-600 mb-1">Your Take-Home Hourly Pay ($/hr)</label>
+                <input id="simHourlyRate" type="number" step="0.5" min="1" value="20" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm font-bold" />
+              </div>
+            </div>
+
+            <div id="simResultBox" class="p-4 rounded-xl bg-oat-50 border border-oat-200 space-y-2 text-xs sm:text-sm"></div>
+          </div>
+
+          <!-- The 4-Rung "Get a Handle on Money" Ladder -->
+          <div class="bg-white rounded-2xl p-5 sm:p-6 border border-oat-200 shadow-sm space-y-4">
+            <div>
+              <h2 class="font-display font-bold text-lg text-stone-900">The 4-Step "No-Overwhelm" Money Ladder</h2>
+              <p class="text-xs text-stone-500">Ignore complex investing bros until you check off these 4 calm milestones in order:</p>
+            </div>
+
+            <div class="space-y-3">
+              <div class="p-3.5 rounded-xl bg-sage-50 border border-sage-100 flex gap-3">
+                <span class="font-display font-extrabold text-sage-600 text-base">Step 1</span>
+                <div>
+                  <h4 class="font-bold text-xs sm:text-sm text-stone-900">Know What's in Your Pockets Today</h4>
+                  <p class="text-xs text-stone-600 mt-0.5">Snap a screenshot of your bank balance + count your physical cash once a week. No shame about what the number is—just look at it.</p>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-oat-50 border border-oat-200 flex gap-3">
+                <span class="font-display font-extrabold text-stone-700 text-base">Step 2</span>
+                <div>
+                  <h4 class="font-bold text-xs sm:text-sm text-stone-900">Build a $300–$500 "Oh-Crap" Buffer</h4>
+                  <p class="text-xs text-stone-600 mt-0.5">Before aggressively paying extra on debt, keep a few hundred bucks in cash or savings so a parking ticket or copay doesn't force you back onto a credit card.</p>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-oat-50 border border-oat-200 flex gap-3">
+                <span class="font-display font-extrabold text-stone-700 text-base">Step 3</span>
+                <div>
+                  <h4 class="font-bold text-xs sm:text-sm text-stone-900">Separate "Rent/Bills Money" from "Daily Safe-to-Spend"</h4>
+                  <p class="text-xs text-stone-600 mt-0.5">Subtract the bills due before your next paycheck from your checking balance. Divide what's left by the days remaining in the month—that's your stress-free daily number.</p>
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-oat-50 border border-oat-200 flex gap-3">
+                <span class="font-display font-extrabold text-stone-700 text-base">Step 4</span>
+                <div>
+                  <h4 class="font-bold text-xs sm:text-sm text-stone-900">Knock Out High-Interest Cards One by One</h4>
+                  <p class="text-xs text-stone-600 mt-0.5">Pay the minimum on everything so you never get late fees, then throw any extra P2P cash sales at your smallest card balance first for a quick psychological win.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 6 Cols: Plain-English Jargon Translator -->
+        <div class="lg:col-span-6 bg-white rounded-2xl p-5 sm:p-6 border border-oat-200 shadow-sm space-y-4 h-fit">
+          <div>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-sage-100 text-sage-700">Zero Gatekeeping</span>
+            <h2 class="font-display font-bold text-lg text-stone-900 mt-1">Plain-English Money Jargon Translator</h2>
+            <p class="text-xs text-stone-500">Financial terms are intentionally written to sound intimidating. Here is what they actually mean in normal human language:</p>
+          </div>
+
+          <input id="searchJargonInput" type="text" placeholder="Search a confusing term (e.g., APR, Net Worth, Sinking Fund)..." class="w-full px-3.5 py-2 rounded-xl border border-oat-200 text-xs sm:text-sm" />
+
+          <div id="jargonListContainer" class="space-y-3 max-h-[540px] overflow-y-auto custom-scroll pr-1"></div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Modal: Add or Edit Account / Pocket -->
+  <div id="modalAccount" class="fixed inset-0 z-50 hidden bg-stone-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 border border-oat-200 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="modalAccountTitle" class="font-display font-bold text-base text-stone-900">Add Account or Cash Pocket</h3>
+        <button id="btnCloseAccountModal" type="button" class="text-stone-400 hover:text-stone-700 text-lg font-bold">✕</button>
+      </div>
+      <form id="formModalAccount" class="space-y-3">
+        <input id="modalAccountId" type="hidden" />
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Account / Pocket Name</label>
+          <input id="modalAccountName" type="text" required placeholder="e.g., Main Checking, Shoebox Cash, Visa Card" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Category</label>
+            <select id="modalAccountType" class="w-full px-3 py-2 rounded-xl border border-oat-200 bg-oat-50 text-xs sm:text-sm font-medium">
+              <option value="cash">💵 Physical Cash</option>
+              <option value="checking">🏦 Checking / Debit</option>
+              <option value="savings">🐷 Savings / Cushion</option>
+              <option value="debt">💳 Credit Card / Owed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-600 mb-1">Current Balance ($)</label>
+            <input id="modalAccountBalance" type="number" step="0.01" required placeholder="350.00" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-sm font-bold" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-600 mb-1">Note / Reminder</label>
+          <input id="modalAccountNote" type="text" placeholder="e.g., Keep above $100 to avoid fee" class="w-full px-3 py-2 rounded-xl border border-oat-200 text-xs sm:text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button id="btnCancelAccountModal" type="button" class="px-4 py-2 rounded-xl bg-oat-100 text-stone-700 text-xs font-semibold">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-sage-500 text-white text-xs font-semibold hover:bg-sage-600">Save Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden px-4 py-3 rounded-2xl bg-stone-900 text-white text-xs sm:text-sm font-medium shadow-lg flex items-center gap-2">
+    <span id="toastMessage">Saved locally!</span>
+  </div>
+
+  <script>
+    // =====================================================
+    // STORAGE & DEFAULT STATE (100% Local Sandbox-Safe)
+    // =====================================================
+    const STORAGE_KEY = 'pocketcalm_local_state_v1';
+
+    const GENTLE_AFFIRMATIONS = [
+      "You don't need to track every penny from 6 months ago. Looking at where you stand today is already a win.",
+      "Forgetting to log for a week doesn't mean you failed. Just snap a balance screenshot today and keep moving.",
+      "Money is a tool to keep you safe and fed, not a scoreboard of your worth as a human being.",
+      "Having physical cash in an envelope or a $200 cushion beats any complicated spreadsheet you never open.",
+      "A 'stress treat' after an exhausting day is human. Log it without guilt so you stay in the driver's seat."
+    ];
+
+    const JARGON_DICTIONARY = [
+      {
+        term: "Safe-to-Spend Number",
+        plain: "The actual money you can spend today on food, coffee, or fun without accidentally touching rent or bill money.",
+        tip: "PocketCalm calculates this automatically by taking your Checking + Cash, subtracting your unpaid monthly bills, and dividing by the days left in the month."
+      },
+      {
+        term: "APR (Annual Percentage Rate)",
+        plain: "The yearly 'rent' a credit card charges you if you don't pay the full balance each month. A 24% APR means carrying a $1,000 balance costs you roughly $20/month just in interest.",
+        tip: "Always pay at least the minimum on time to avoid late fees, then chip away at the highest-APR card first."
+      },
+      {
+        term: "Sinking Fund",
+        plain: "Fancy finance word for 'saving a tiny bit at a time for something you know is coming'—like car registration, holiday gifts, or vet bills.",
+        tip: "Create a Goal in the Money Goals tab for any big annual expense so it doesn't ambush you."
+      },
+      {
+        term: "Net Worth",
+        plain: "Everything you own (cash, bank accounts) minus what you currently owe. If it's negative because of student loans or cards, you're not broken—millions of people start there.",
+        tip: "Focus on your Liquid Cash Cushion first so day-to-day life feels calm."
+      },
+      {
+        term: "Minimum Payment Trap",
+        plain: "Credit card companies set your 'minimum due' super low (like $25) so it takes years to pay off while they collect interest.",
+        tip: "Even tossing an extra $15 from a Marketplace cash sale onto a card cuts months off the payoff."
+      },
+      {
+        term: "Zero-Shame Bucket Method",
+        plain: "Instead of 40 strict budget categories you'll hate, use just 3 buckets: (1) Bills that keep the lights on, (2) Future-You goals, and (3) Guilt-Free Daily Spending.",
+        tip: "If bills are covered and you tossed $10 into a goal, the rest is yours to spend freely."
+      }
+    ];
+
+    const CASH_DENOMINATIONS = [
+      { label: '$100 Bills', value: 100 },
+      { label: '$50 Bills', value: 50 },
+      { label: '$20 Bills', value: 20 },
+      { label: '$10 Bills', value: 10 },
+      { label: '$5 Bills', value: 5 },
+      { label: '$1 Bills', value: 1 }
+    ];
+
+    function getDefaultState() {
+      return {
+        privacyBlur: false,
+        monthlyBillsRemaining: 580,
+        cashBillCounts: { 100: 1, 50: 1, 20: 3, 10: 1, 5: 2, 1: 5 },
+        accounts: [
+          { id: 'acc_checking', name: 'Main Checking', type: 'checking', balance: 1140.50, note: 'Direct deposit & everyday debit', updatedAt: 'Today' },
+          { id: 'acc_cash', name: 'Wallet & Envelope Cash', type: 'cash', balance: 235.00, note: 'Cash from P2P Marketplace sales', updatedAt: 'Today' },
+          { id: 'acc_savings', name: 'Peace-of-Mind Savings', type: 'savings', balance: 420.00, note: 'Emergency flat-tire buffer', updatedAt: '2 days ago' },
+          { id: 'acc_card', name: 'Everyday Credit Card', type: 'debt', balance: 310.00, note: 'Due on the 28th — min $35 paid', updatedAt: '3 days ago' }
+        ],
+        goals: [
+          { id: 'goal_1', title: '$500 Oh-Crap Emergency Cushion', emoji: '🛡️', target: 500, saved: 420, date: '2026-11-30', why: 'So an unexpected car or dental bill never causes panic' },
+          { id: 'goal_2', title: 'Clear Everyday Credit Card', emoji: '💳', target: 310, saved: 90, date: '2026-12-15', why: 'Stop paying $7/month in annoying interest' },
+          { id: 'goal_3', title: 'Guilt-Free Weekend Trip Envelope', emoji: '🏖️', target: 250, saved: 115, date: '2027-01-20', why: 'Pay in cash without checking my bank app once' }
+        ],
+        ledger: [
+          { id: 'led_1', date: '2026-10-20', type: 'income', amount: 180.00, accountId: 'acc_cash', vibe: 'future_you', note: 'Sold Asics Gel-NYC sneakers in cash (East Side pickup)' },
+          { id: 'led_2', date: '2026-10-19', type: 'expense', amount: 42.80, accountId: 'acc_checking', vibe: 'essential', note: 'Trader Joe’s groceries for the week' },
+          { id: 'led_3', date: '2026-10-18', type: 'expense', amount: 18.50, accountId: 'acc_cash', vibe: 'stress_spend', note: 'Iced coffee & pastry after a long chaotic afternoon — worth it' },
+          { id: 'led_4', date: '2026-10-17', type: 'snapshot', amount: 1140.50, accountId: 'acc_checking', vibe: 'neutral', note: '📸 OCR Screenshot Check-In: Main Checking confirmed at $1,140.50' }
+        ],
+        stickyNotes: [
+          { id: 'note_1', text: '💡 Marcus is picking up vintage jacket tomorrow at 5:30 PM ($65 cash)', createdAt: 'Today' },
+          { id: 'note_2', text: '🔔 Cancel streaming trial before Friday the 23rd so it doesn’t charge $14.99', createdAt: 'Yesterday' },
+          { id: 'note_3', text: '🤝 Sam Venmo’d $20 for gas — already in Main Checking', createdAt: '3 days ago' }
+        ],
+        snapshots: [
+          { id: 'snap_1', accountName: 'Main Checking', oldBalance: 980.00, newBalance: 1140.50, note: 'Paycheck + grocery run check-in', date: 'Oct 17' }
+        ]
+      };
+    }
+
+    let state = loadState();
+    let breakdownChart = null;
+    let affirmationIndex = 0;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return Object.assign(getDefaultState(), parsed);
+        }
+      } catch (err) {
+        // Fallback for sandboxed storage
+      }
+      return getDefaultState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (err) {
+        // Ignore storage errors in restricted iframes
+      }
+    }
+
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      const text = document.getElementById('toastMessage');
+      text.textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2800);
+    }
+
+    function formatMoney(num) {
+      const val = Number(num) || 0;
+      const sign = val < 0 ? '-' : '';
+      return sign + '$' + Math.abs(val).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // =====================================================
+    // RENDER ALL UI SECTIONS
+    // =====================================================
+    function renderAll() {
+      document.body.classList.toggle('privacy-blur', !!state.privacyBlur);
+      document.getElementById('privacyIcon').textContent = state.privacyBlur ? '🙈' : '👁️';
+      document.getElementById('privacyLabel').textContent = state.privacyBlur ? 'Show Numbers' : 'Hide Numbers';
+
+      renderDashboardMetrics();
+      renderAccountsSelectors();
+      renderDashboardAccounts();
+      renderDashboardGoalsPreview();
+      renderChart();
+      renderCashCounter();
+      renderStickyNotes();
+      renderLedger();
+      renderGoalsTab();
+      renderOcrSnapshots();
+      renderImpulseSimulator();
+      renderJargonList();
+    }
+
+    function computeFinancialTotals() {
+      let checkingAndCash = 0;
+      let savingsTotal = 0;
+      let cashOnly = 0;
+      let debtTotal = 0;
+
+      state.accounts.forEach(acc => {
+        const bal = Number(acc.balance) || 0;
+        if (acc.type === 'checking') {
+          checkingAndCash += bal;
+        } else if (acc.type === 'cash') {
+          checkingAndCash += bal;
+          cashOnly += bal;
+        } else if (acc.type === 'savings') {
+          savingsTotal += bal;
+        } else if (acc.type === 'debt') {
+          debtTotal += bal;
+        }
+      });
+
+      const totalLiquid = checkingAndCash + savingsTotal;
+      const netWorth = totalLiquid - debtTotal;
+      const goalsTotal = state.goals.reduce((sum, g) => sum + (Number(g.saved) || 0), 0);
+
+      // Days left in current month
+      const now = new Date();
+      const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+      const daysLeft = Math.max(1, daysInMonth - now.getDate() + 1);
+
+      const billsBuffer = Math.max(0, Number(state.monthlyBillsRemaining) || 0);
+      const freePool = Math.max(0, checkingAndCash - billsBuffer);
+      const safeDaily = freePool / daysLeft;
+
+      return {
+        checkingAndCash,
+        savingsTotal,
+        cashOnly,
+        debtTotal,
+        totalLiquid,
+        netWorth,
+        goalsTotal,
+        billsBuffer,
+        freePool,
+        safeDaily,
+        daysLeft
+      };
+    }
+
+    function renderDashboardMetrics() {
+      const t = computeFinancialTotals();
+      document.getElementById('metricTotalLiquid').textContent = formatMoney(t.totalLiquid);
+      document.getElementById('metricCashInline').textContent = formatMoney(t.cashOnly);
+      document.getElementById('metricSafeDaily').textContent = formatMoney(t.safeDaily) + ' / day';
+      document.getElementById('metricSafeSubtitle').textContent = `Across the ${t.daysLeft} days left this month after bills`;
+      document.getElementById('metricFreePool').textContent = formatMoney(t.freePool);
+      document.getElementById('metricBillsBuffer').textContent = formatMoney(t.billsBuffer);
+      document.getElementById('metricGoalsTotalInline').textContent = formatMoney(t.goalsTotal);
+      document.getElementById('metricTotalDebt').textContent = formatMoney(t.debtTotal);
+      document.getElementById('metricNetWorth').textContent = formatMoney(t.netWorth);
+      document.getElementById('inputMonthlyBillsLeft').value = t.billsBuffer;
+    }
+
+    function renderAccountsSelectors() {
+      const quickSelect = document.getElementById('quickEntryAccount');
+      const ocrSelect = document.getElementById('ocrTargetAccount');
+      const currentQuick = quickSelect.value;
+      const currentOcr = ocrSelect.value;
+
+      const optionsHtml = state.accounts.map(acc => {
+        const icon = acc.type === 'cash' ? '💵' : acc.type === 'checking' ? '🏦' : acc.type === 'savings' ? '🐷' : '💳';
+        return `<option value="${acc.id}">${icon} ${escapeHtml(acc.name)} (${formatMoney(acc.balance)})</option>`;
+      }).join('');
+
+      quickSelect.innerHTML = optionsHtml;
+      ocrSelect.innerHTML = optionsHtml;
+
+      if (currentQuick && state.accounts.some(a => a.id === currentQuick)) quickSelect.value = currentQuick;
+      if (currentOcr && state.accounts.some(a => a.id === currentOcr)) ocrSelect.value = currentOcr;
+    }
+
+    function renderDashboardAccounts() {
+      const container = document.getElementById('dashboardAccountsList');
+      container.innerHTML = state.accounts.map(acc => {
+        const badge = acc.type === 'cash'
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amberwarm-100 text-amberwarm-500">PHYSICAL CASH</span>'
+          : acc.type === 'checking'
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-sage-100 text-sage-700">CHECKING</span>'
+          : acc.type === 'savings'
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-100 text-emerald-700">SAVINGS</span>'
+          : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-clay-100 text-clay-600">CARD / OWED</span>';
+
+        return `
+          <div class="p-3.5 rounded-xl border border-oat-200 bg-oat-50/60 hover:bg-white transition flex flex-col justify-between gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                ${badge}
+                <h3 class="font-display font-bold text-sm text-stone-900 mt-1">${escapeHtml(acc.name)}</h3>
+              </div>
+              <button type="button" data-edit-account="${acc.id}" class="text-xs font-semibold text-sage-600 hover:underline">
+                Edit
+              </button>
+            </div>
+            <div>
+              <div class="sensitive-num font-display font-extrabold text-xl text-stone-900">${formatMoney(acc.balance)}</div>
+              <p class="text-[11px] text-stone-500 truncate mt-0.5">${escapeHtml(acc.note || 'Tap Edit to adjust balance')}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDashboardGoalsPreview() {
+      const container = document.getElementById('dashboardGoalsPreview');
+      if (!state.goals.length) {
+        container.innerHTML = `<p class="text-xs text-stone-400">No active goals yet. Head to Money Goals to set your first cushion!</p>`;
+        return;
+      }
+      container.innerHTML = state.goals.slice(0, 3).map(g => {
+        const pct = Math.min(100, Math.round(((Number(g.saved) || 0) / Math.max(1, Number(g.target))) * 100));
+        return `
+          <div class="p-3 rounded-xl bg-oat-50 border border-oat-200 space-y-1.5">
+            <div class="flex items-center justify-between text-xs font-semibold">
+              <span class="text-stone-800">${g.emoji} ${escapeHtml(g.title)}</span>
+              <span class="sensitive-num text-sage-700">${formatMoney(g.saved)} / ${formatMoney(g.target)} (${pct}%)</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-oat-200 overflow-hidden">
+              <div class="h-full bg-sage-500 rounded-full transition-all" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('chartMoneyBreakdown');
+      if (!ctx || typeof Chart === 'undefined') return;
+      const t = computeFinancialTotals();
+
+      const dataValues = [
+        Math.max(0, t.freePool),
+        Math.max(0, t.billsBuffer),
+        Math.max(0, t.cashOnly),
+        Math.max(0, t.savingsTotal),
+        Math.max(0, t.debtTotal)
+      ];
+
+      if (breakdownChart) {
+        breakdownChart.data.datasets[0].data = dataValues;
+        breakdownChart.update();
+        return;
+      }
+
+      breakdownChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Safe Spending Pool', 'Reserved for Bills', 'Physical Cash', 'Savings Buffer', 'Card Balances'],
+          datasets: [{
+            data: dataValues,
+            backgroundColor: ['#3B7A57', '#D9822B', '#10B981', '#6366F1', '#D96B43'],
+            borderWidth: 2,
+            borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '64%',
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: {
+                boxWidth: 10,
+                font: { family: 'Inter', size: 11 }
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // =====================================================
+    // PHYSICAL CASH BILL COUNTER & STICKY NOTES
+    // =====================================================
+    function renderCashCounter() {
+      const grid = document.getElementById('cashBillsGrid');
+      let total = 0;
+
+      grid.innerHTML = CASH_DENOMINATIONS.map(d => {
+        const count = Number(state.cashBillCounts[d.value]) || 0;
+        const subtotal = count * d.value;
+        total += subtotal;
+        return `
+          <div class="p-2.5 rounded-xl bg-oat-50 border border-oat-200 flex flex-col justify-between">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-stone-800">${d.label}</span>
+              <span class="sensitive-num text-[11px] font-semibold text-sage-600">$${subtotal}</span>
+            </div>
+            <div class="flex items-center justify-between gap-1 mt-2">
+              <button type="button" data-bill-dec="${d.value}" class="w-7 h-7 rounded-lg bg-white border border-oat-200 font-bold text-stone-700 hover:bg-oat-100">-</button>
+              <span class="font-mono font-bold text-sm text-stone-900">${count}</span>
+              <button type="button" data-bill-inc="${d.value}" class="w-7 h-7 rounded-lg bg-white border border-oat-200 font-bold text-stone-700 hover:bg-oat-100">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      document.getElementById('cashCounterTotal').textContent = formatMoney(total);
+    }
+
+    function renderStickyNotes() {
+      const wall = document.getElementById('stickyNotesWall');
+      if (!state.stickyNotes.length) {
+        wall.innerHTML = `<p class="text-xs text-stone-400">No pinned notes yet. Add reminders about cash IOUs or trials to cancel.</p>`;
+        return;
+      }
+      wall.innerHTML = state.stickyNotes.map(n => `
+        <div class="p-3 rounded-xl bg-amberwarm-100/60 border border-amberwarm-500/20 flex items-start justify-between gap-2">
+          <div>
+            <p class="text-xs sm:text-sm font-medium text-stone-800">${escapeHtml(n.text)}</p>
+            <span class="text-[10px] text-stone-400">${escapeHtml(n.createdAt)}</span>
+          </div>
+          <button type="button" data-delete-note="${n.id}" class="text-xs text-stone-400 hover:text-stone-700 font-bold px-1">✕</button>
+        </div>
+      `).join('');
+    }
+
+    // =====================================================
+    // SHAME-FREE LEDGER
+    // =====================================================
+    function renderLedger() {
+      const container = document.getElementById('ledgerEntriesContainer');
+      const vibeFilter = document.getElementById('filterLedgerVibe').value;
+      const query = (document.getElementById('searchLedgerInput').value || '').toLowerCase().trim();
+
+      const vibeMeta = {
+        essential: { label: '🏠 Basic Need', cls: 'bg-stone-100 text-stone-700' },
+        worth_it: { label: '😊 Worth It', cls: 'bg-sage-100 text-sage-700' },
+        stress_spend: { label: '🌧️ Stress Treat (Zero Guilt)', cls: 'bg-amberwarm-100 text-amberwarm-500' },
+        future_you: { label: '🌱 Future-Me Win', cls: 'bg-emerald-100 text-emerald-700' },
+        neutral: { label: '😐 Life Stuff', cls: 'bg-oat-100 text-stone-600' }
+      };
+
+      const filtered = state.ledger.filter(item => {
+        if (vibeFilter === 'snapshot' && item.type !== 'snapshot') return false;
+        if (vibeFilter !== 'all' && vibeFilter !== 'snapshot' && item.vibe !== vibeFilter) return false;
+        if (query && !(item.note || '').toLowerCase().includes(query)) return false;
+        return true;
+      });
+
+      document.getElementById('ledgerSummaryCount').textContent = `${filtered.length} of ${state.ledger.length} entries shown`;
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-stone-400">No matching entries found. Log a quick note or cash transaction to get started!</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const acc = state.accounts.find(a => a.id === item.accountId);
+        const accName = acc ? acc.name : 'General';
+        const v = vibeMeta[item.vibe] || vibeMeta.neutral;
+
+        let amountBadge = '';
+        if (item.type === 'income') {
+          amountBadge = `<span class="sensitive-num font-display font-bold text-sm text-sage-600">+${formatMoney(item.amount)}</span>`;
+        } else if (item.type === 'expense') {
+          amountBadge = `<span class="sensitive-num font-display font-bold text-sm text-stone-800">-${formatMoney(item.amount)}</span>`;
+        } else if (item.type === 'snapshot' || item.type === 'cash_adjust') {
+          amountBadge = `<span class="sensitive-num font-display font-bold text-xs px-2 py-0.5 rounded bg-sage-50 text-sage-700">Set → ${formatMoney(item.amount)}</span>`;
+        } else {
+          amountBadge = `<span class="text-xs font-semibold text-stone-400">📝 Note</span>`;
+        }
+
+        return `
+          <div class="p-3.5 rounded-xl border border-oat-200 bg-oat-50/40 hover:bg-white transition flex items-start justify-between gap-3">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-semibold ${v.cls}">${v.label}</span>
+                <span class="text-[11px] font-medium text-stone-500">${escapeHtml(accName)}</span>
+                <span class="text-[11px] text-stone-400">• ${escapeHtml(item.date)}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-medium text-stone-800">${escapeHtml(item.note)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              ${amountBadge}
+              <button type="button" data-delete-ledger="${item.id}" class="text-stone-300 hover:text-stone-600 text-xs px-1" title="Remove entry">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =====================================================
+    // MONEY GOALS TAB
+    // =====================================================
+    function renderGoalsTab() {
+      const container = document.getElementById('goalsGridContainer');
+      if (!state.goals.length) {
+        container.innerHTML = `<div class="col-span-2 p-8 bg-white rounded-2xl border border-oat-200 text-center text-sm text-stone-500">No goals yet. Create your first small cushion goal on the left!</div>`;
+        return;
+      }
+
+      container.innerHTML = state.goals.map(g => {
+        const saved = Number(g.saved) || 0;
+        const target = Math.max(1, Number(g.target) || 1);
+        const pct = Math.min(100, Math.round((saved / target) * 100));
+        const remaining = Math.max(0, target - saved);
+
+        return `
+          <div class="bg-white rounded-2xl p-5 border border-oat-200 shadow-sm flex flex-col justify-between space-y-4">
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="text-2xl">${g.emoji || '🎯'}</span>
+                  <div>
+                    <h3 class="font-display font-bold text-base text-stone-900">${escapeHtml(g.title)}</h3>
+                    <p class="text-xs text-stone-500">${escapeHtml(g.why || 'Building peace of mind')}</p>
+                  </div>
+                </div>
+                <button type="button" data-delete-goal="${g.id}" class="text-xs text-stone-300 hover:text-stone-600 font-bold">✕</button>
+              </div>
+
+              <div class="pt-2 flex items-baseline justify-between">
+                <div class="sensitive-num font-display font-extrabold text-xl text-sage-700">
+                  ${formatMoney(saved)} <span class="text-xs font-medium text-stone-400">of ${formatMoney(target)}</span>
+                </div>
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-sage-100 text-sage-700">${pct}%</span>
+              </div>
+
+              <div class="w-full h-2.5 rounded-full bg-oat-200 overflow-hidden">
+                <div class="h-full bg-sage-500 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
+              </div>
+
+              <p class="text-[11px] text-stone-500">
+                ${remaining === 0 ? '🎉 Goal complete! Take a second to feel proud of this.' : `${formatMoney(remaining)} left to go • Every $5 counts`}
+              </p>
+            </div>
+
+            <div class="pt-3 border-t border-oat-100 flex flex-wrap items-center gap-1.5">
+              <button type="button" data-goal-add="${g.id}" data-goal-amt="5" class="px-2.5 py-1.5 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-bold transition">+$5</button>
+              <button type="button" data-goal-add="${g.id}" data-goal-amt="20" class="px-2.5 py-1.5 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-bold transition">+$20</button>
+              <button type="button" data-goal-add="${g.id}" data-goal-amt="50" class="px-2.5 py-1.5 rounded-xl bg-sage-50 hover:bg-sage-100 text-sage-700 text-xs font-bold transition">+$50</button>
+              <button type="button" data-goal-add="${g.id}" data-goal-amt="-10" class="px-2.5 py-1.5 rounded-xl bg-oat-100 hover:bg-oat-200 text-stone-600 text-xs font-semibold transition ml-auto">-$10</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =====================================================
+    // SCREENSHOT OCR & SMART BALANCE PARSER
+    // =====================================================
+    function renderOcrSnapshots() {
+      const container = document.getElementById('ocrSnapshotsHistory');
+      if (!state.snapshots || !state.snapshots.length) {
+        container.innerHTML = `<p class="text-xs text-stone-400">No screenshot check-ins yet.</p>`;
+        return;
+      }
+      container.innerHTML = state.snapshots.slice(0, 6).map(s => {
+        const diff = (Number(s.newBalance) || 0) - (Number(s.oldBalance) || 0);
+        const diffStr = diff >= 0 ? `+${formatMoney(diff)}` : formatMoney(diff);
+        return `
+          <div class="p-2.5 rounded-xl bg-oat-50 border border-oat-200 flex items-center justify-between text-xs">
+            <div>
+              <span class="font-bold text-stone-800">${escapeHtml(s.accountName)}</span>
+              <span class="text-stone-400"> • ${escapeHtml(s.date)}</span>
+              <p class="text-[11px] text-stone-500">${escapeHtml(s.note || 'Balance check-in')}</p>
+            </div>
+            <div class="text-right sensitive-num">
+              <div class="font-bold text-stone-900">${formatMoney(s.newBalance)}</div>
+              <div class="text-[10px] font-semibold ${diff >= 0 ? 'text-sage-600' : 'text-stone-500'}">${diffStr}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function extractDollarCandidatesFromText(text) {
+      if (!text) return [];
+      const regex = /\$?\b\d{1,3}(?:,\d{3})*(?:\.\d{2})\b|\$\d+(?:\.\d{2})?/g;
+      const matches = text.match(regex) || [];
+      const cleaned = [];
+      const seen = new Set();
+
+      matches.forEach(raw => {
+        const num = parseFloat(raw.replace(/[$,]/g, ''));
+        if (!isNaN(num) && num >= 0 && num < 1000000) {
+          const key = num.toFixed(2);
+          if (!seen.has(key)) {
+            seen.add(key);
+            cleaned.push(num);
+          }
+        }
+      });
+
+      return cleaned.sort((a, b) => b - a);
+    }
+
+    function renderDetectedOcrAmounts(amounts) {
+      const container = document.getElementById('ocrDetectedAmountsList');
+      if (!amounts || !amounts.length) {
+        container.innerHTML = `<span class="text-xs text-stone-500">No exact dollar decimals found automatically—you can type the balance below or edit the OCR text.</span>`;
+        return;
+      }
+      container.innerHTML = amounts.map((amt, idx) => `
+        <button type="button" data-pick-ocr-amt="${amt.toFixed(2)}" class="px-3 py-1.5 rounded-xl text-xs font-bold transition shadow-sm ${idx === 0 ? 'bg-sage-500 text-white' : 'bg-white border border-oat-300 text-stone-800 hover:bg-sage-50'}">
+          ${idx === 0 ? '⭐ Likely Balance: ' : ''}${formatMoney(amt)}
+        </button>
+      `).join('');
+
+      document.getElementById('ocrConfirmedBalance').value = amounts[0].toFixed(2);
+    }
+
+    async function runCanvasOcr(canvas) {
+      const previewContainer = document.getElementById('ocrPreviewContainer');
+      const statusLabel = document.getElementById('ocrStatusLabel');
+      const progressBar = document.getElementById('ocrProgressBar');
+      const progressPct = document.getElementById('ocrProgressPct');
+      const rawTextOutput = document.getElementById('ocrRawTextOutput');
+
+      previewContainer.classList.remove('hidden');
+      statusLabel.textContent = 'Running local OCR on screenshot...';
+      progressBar.style.width = '15%';
+      progressPct.textContent = '15%';
+
+      if (typeof Tesseract === 'undefined') {
+        statusLabel.textContent = 'OCR library offline — enter balance manually or edit text.';
+        return;
+      }
+
+      try {
+        const result = await Tesseract.recognize(canvas, 'eng', {
+          logger: m => {
+            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+              const pct = Math.max(15, Math.round(m.progress * 100));
+              progressBar.style.width = pct + '%';
+              progressPct.textContent = pct + '%';
+            }
+          }
+        });
+        const text = (result && result.data && result.data.text) ? result.data.text.trim() : '';
+        rawTextOutput.value = text;
+        progressBar.style.width = '100%';
+        progressPct.textContent = '100%';
+        statusLabel.textContent = 'Scan complete! Tap a detected dollar chip on the right:';
+        const candidates = extractDollarCandidatesFromText(text);
+        renderDetectedOcrAmounts(candidates);
+      } catch (err) {
+        statusLabel.textContent = 'Finished scan (fallback parser active).';
+        progressBar.style.width = '100%';
+        progressPct.textContent = '100%';
+        const candidates = extractDollarCandidatesFromText(rawTextOutput.value);
+        renderDetectedOcrAmounts(candidates);
+      }
+    }
+
+    // Generates a realistic synthetic mobile banking screenshot on `<canvas>` so the user can test OCR with 1 click
+    function generateSampleBankScreenshot() {
+      const canvas = document.getElementById('ocrPreviewCanvas');
+      canvas.width = 520;
+      canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+
+      // Clean high-contrast bank card layout for crisp OCR recognition
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.fillStyle = '#1F2937';
+      ctx.font = 'bold 20px Arial, sans-serif';
+      ctx.fillText('OCEAN STATE CREDIT UNION', 28, 44);
+
+      ctx.fillStyle = '#4B5563';
+      ctx.font = '16px Arial, sans-serif';
+      ctx.fillText('Everyday Checking ...4821', 28, 76);
+
+      ctx.fillStyle = '#111827';
+      ctx.font = 'bold 42px Arial, sans-serif';
+      ctx.fillText('Available Balance: $1,385.40', 28, 138);
+
+      ctx.fillStyle = '#374151';
+      ctx.font = '18px Arial, sans-serif';
+      ctx.fillText('Pending Groceries: -$46.20', 28, 192);
+      ctx.fillText('Cash Deposit ATM: +$160.00', 28, 226);
+      ctx.fillText('Emergency Savings Pocket: $525.00', 28, 260);
+
+      // Pre-populate fallback text immediately & trigger Tesseract OCR
+      const sampleText = "OCEAN STATE CREDIT UNION\nEveryday Checking ...4821\nAvailable Balance: $1,385.40\nPending Groceries: -$46.20\nCash Deposit ATM: +$160.00\nEmergency Savings Pocket: $525.00";
+      document.getElementById('ocrRawTextOutput').value = sampleText;
+      renderDetectedOcrAmounts(extractDollarCandidatesFromText(sampleText));
+      runCanvasOcr(canvas);
+    }
+
+    // =====================================================
+    // IMPULSE PAUSE SIMULATOR & JARGON GUIDE
+    // =====================================================
+    function renderImpulseSimulator() {
+      const price = Math.max(0, Number(document.getElementById('simItemPrice').value) || 0);
+      const rate = Math.max(1, Number(document.getElementById('simHourlyRate').value) || 20);
+      const hours = (price / rate).toFixed(1);
+      const t = computeFinancialTotals();
+      const daysOfSafeSpend = t.safeDaily > 0 ? (price / t.safeDaily).toFixed(1) : '—';
+
+      const box = document.getElementById('simResultBox');
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="text-stone-600">Hours of real work required:</span>
+          <strong class="font-display text-base text-stone-900">⏱️ ${hours} hours of work</strong>
+        </div>
+        <div class="flex items-center justify-between">
+          <span class="text-stone-600">Days of your Daily Safe-to-Spend (${formatMoney(t.safeDaily)}/day):</span>
+          <strong class="font-display text-base text-sage-700">📅 ${daysOfSafeSpend} days</strong>
+        </div>
+        <p class="text-xs text-stone-500 pt-1 border-t border-oat-200">
+          <strong>Gentle Rule of Thumb:</strong> If it still feels worth <strong>${hours} hours</strong> of your energy tomorrow morning, buy it completely guilt-free!
+        </p>
+      `;
+    }
+
+    function renderJargonList() {
+      const query = (document.getElementById('searchJargonInput').value || '').toLowerCase().trim();
+      const container = document.getElementById('jargonListContainer');
+      const filtered = JARGON_DICTIONARY.filter(item =>
+        !query ||
+        item.term.toLowerCase().includes(query) ||
+        item.plain.toLowerCase().includes(query)
+      );
+
+      container.innerHTML = filtered.map(item => `
+        <div class="p-4 rounded-xl bg-oat-50 border border-oat-200 space-y-1.5">
+          <h3 class="font-display font-bold text-sm text-stone-900">${escapeHtml(item.term)}</h3>
+          <p class="text-xs sm:text-sm text-stone-700">${escapeHtml(item.plain)}</p>
+          <p class="text-xs text-sage-700 font-medium pt-1">💡 Practical move: ${escapeHtml(item.tip)}</p>
+        </div>
+      `).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // =====================================================
+    // EVENT LISTENERS & INTERACTIONS
+    // =====================================================
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById('tab-' + tabId);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        const isCurrent = btn.getAttribute('data-tab') === tabId;
+        btn.classList.toggle('border-sage-500', isCurrent);
+        btn.classList.toggle('text-sage-700', isCurrent);
+        btn.classList.toggle('border-transparent', !isCurrent);
+        btn.classList.toggle('text-stone-600', !isCurrent);
+      });
+
+      if (tabId === 'dashboard') {
+        renderChart();
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderAll();
+
+      // Navigation Tabs
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+      });
+
+      // Jump buttons
+      document.getElementById('btnQuickJumpOCR').addEventListener('click', () => switchTab('ocr'));
+      document.getElementById('btnJumpGoals').addEventListener('click', () => switchTab('goals'));
+
+      // Cycle gentle affirmation
+      document.getElementById('btnNextAffirmation').addEventListener('click', () => {
+        affirmationIndex = (affirmationIndex + 1) % GENTLE_AFFIRMATIONS.length;
+        document.getElementById('gentleAffirmationText').textContent = GENTLE_AFFIRMATIONS[affirmationIndex];
+      });
+
+      // Privacy Blur toggle
+      document.getElementById('btnPrivacyToggle').addEventListener('click', () => {
+        state.privacyBlur = !state.privacyBlur;
+        saveState();
+        renderAll();
+      });
+
+      // Bills Buffer Editor
+      document.getElementById('btnEditBillsBuffer').addEventListener('click', () => {
+        document.getElementById('billsBufferEditor').classList.toggle('hidden');
+      });
+      document.getElementById('btnSaveBillsBuffer').addEventListener('click', () => {
+        const val = Math.max(0, Number(document.getElementById('inputMonthlyBillsLeft').value) || 0);
+        state.monthlyBillsRemaining = val;
+        saveState();
+        document.getElementById('billsBufferEditor').classList.add('hidden');
+        renderAll();
+        showToast('Monthly bills buffer updated!');
+      });
+
+      // Quick Entry Form
+      document.getElementById('formQuickEntry').addEventListener('submit', e => {
+        e.preventDefault();
+        const type = document.getElementById('quickEntryType').value;
+        const amount = Math.abs(Number(document.getElementById('quickEntryAmount').value) || 0);
+        const accountId = document.getElementById('quickEntryAccount').value;
+        const vibe = document.getElementById('quickEntryVibe').value;
+        const note = document.getElementById('quickEntryNote').value.trim();
+
+        const acc = state.accounts.find(a => a.id === accountId);
+        if (acc && type !== 'note_only') {
+          if (type === 'expense') {
+            acc.balance = acc.type === 'debt' ? (Number(acc.balance) + amount) : (Number(acc.balance) - amount);
+          } else if (type === 'income') {
+            acc.balance = acc.type === 'debt' ? Math.max(0, Number(acc.balance) - amount) : (Number(acc.balance) + amount);
+          } else if (type === 'cash_adjust') {
+            acc.balance = amount;
+          }
+          acc.updatedAt = 'Just now';
+        }
+
+        state.ledger.unshift({
+          id: 'led_' + Date.now(),
+          date: new Date().toISOString().slice(0, 10),
+          type,
+          amount,
+          accountId,
+          vibe,
+          note
+        });
+
+        saveState();
+        document.getElementById('quickEntryAmount').value = '';
+        document.getElementById('quickEntryNote').value = '';
+        renderAll();
+        showToast('Logged to your local ledger!');
+      });
+
+      // Open / Close Account Modal
+      const modalAccount = document.getElementById('modalAccount');
+      document.getElementById('btnOpenNewAccountModal').addEventListener('click', () => {
+        document.getElementById('modalAccountTitle').textContent = 'Add Account or Cash Pocket';
+        document.getElementById('modalAccountId').value = '';
+        document.getElementById('modalAccountName').value = '';
+        document.getElementById('modalAccountType').value = 'checking';
+        document.getElementById('modalAccountBalance').value = '';
+        document.getElementById('modalAccountNote').value = '';
+        modalAccount.classList.remove('hidden');
+      });
+
+      const closeAccountModal = () => modalAccount.classList.add('hidden');
+      document.getElementById('btnCloseAccountModal').addEventListener('click', closeAccountModal);
+      document.getElementById('btnCancelAccountModal').addEventListener('click', closeAccountModal);
+
+      // Edit existing account delegation
+      document.getElementById('dashboardAccountsList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-edit-account]');
+        if (!btn) return;
+        const accId = btn.getAttribute('data-edit-account');
+        const acc = state.accounts.find(a => a.id === accId);
+        if (!acc) return;
+        document.getElementById('modalAccountTitle').textContent = 'Update Account Balance';
+        document.getElementById('modalAccountId').value = acc.id;
+        document.getElementById('modalAccountName').value = acc.name;
+        document.getElementById('modalAccountType').value = acc.type;
+        document.getElementById('modalAccountBalance').value = acc.balance;
+        document.getElementById('modalAccountNote').value = acc.note || '';
+        modalAccount.classList.remove('hidden');
+      });
+
+      document.getElementById('formModalAccount').addEventListener('submit', e => {
+        e.preventDefault();
+        const id = document.getElementById('modalAccountId').value;
+        const name = document.getElementById('modalAccountName').value.trim();
+        const type = document.getElementById('modalAccountType').value;
+        const balance = Number(document.getElementById('modalAccountBalance').value) || 0;
+        const note = document.getElementById('modalAccountNote').value.trim();
+
+        if (id) {
+          const existing = state.accounts.find(a => a.id === id);
+          if (existing) {
+            existing.name = name;
+            existing.type = type;
+            existing.balance = balance;
+            existing.note = note;
+            existing.updatedAt = 'Just now';
+          }
+        } else {
+          state.accounts.push({
+            id: 'acc_' + Date.now(),
+            name,
+            type,
+            balance,
+            note,
+            updatedAt: 'Just now'
+          });
+        }
+        saveState();
+        closeAccountModal();
+        renderAll();
+        showToast('Account saved!');
+      });
+
+      // OCR Image Upload & Sample Screenshot Tester
+      document.getElementById('btnGenerateSampleScreenshot').addEventListener('click', () => {
+        generateSampleBankScreenshot();
+      });
+
+      document.getElementById('inputOcrImage').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.getElementById('ocrPreviewCanvas');
+            const scale = Math.min(1, 700 / Math.max(img.width, img.height));
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            runCanvasOcr(canvas);
+          };
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+
+      document.getElementById('ocrRawTextOutput').addEventListener('input', e => {
+        const candidates = extractDollarCandidatesFromText(e.target.value);
+        renderDetectedOcrAmounts(candidates);
+      });
+
+      document.getElementById('ocrDetectedAmountsList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-pick-ocr-amt]');
+        if (!btn) return;
+        document.getElementById('ocrConfirmedBalance').value = btn.getAttribute('data-pick-ocr-amt');
+      });
+
+      document.getElementById('formApplyOcrBalance').addEventListener('submit', e => {
+        e.preventDefault();
+        const accountId = document.getElementById('ocrTargetAccount').value;
+        const newBal = Number(document.getElementById('ocrConfirmedBalance').value);
+        const note = document.getElementById('ocrSnapshotNote').value.trim() || 'OCR screenshot balance update';
+        const acc = state.accounts.find(a => a.id === accountId);
+        if (!acc || isNaN(newBal)) return;
+
+        const oldBal = Number(acc.balance) || 0;
+        acc.balance = newBal;
+        acc.updatedAt = 'Via OCR Snapshot';
+
+        state.snapshots.unshift({
+          id: 'snap_' + Date.now(),
+          accountName: acc.name,
+          oldBalance: oldBal,
+          newBalance: newBal,
+          note,
+          date: 'Today'
+        });
+
+        state.ledger.unshift({
+          id: 'led_' + Date.now(),
+          date: new Date().toISOString().slice(0, 10),
+          type: 'snapshot',
+          amount: newBal,
+          accountId: acc.id,
+          vibe: 'neutral',
+          note: `📸 Balance Check-In (${acc.name}): ${formatMoney(oldBal)} → ${formatMoney(newBal)} (${note})`
+        });
+
+        saveState();
+        document.getElementById('ocrSnapshotNote').value = '';
+        renderAll();
+        showToast(`Updated ${acc.name} to ${formatMoney(newBal)}!`);
+      });
+
+      // Physical Cash Counter Delegation
+      document.getElementById('cashBillsGrid').addEventListener('click', e => {
+        const incBtn = e.target.closest('[data-bill-inc]');
+        const decBtn = e.target.closest('[data-bill-dec]');
+        if (incBtn) {
+          const denom = incBtn.getAttribute('data-bill-inc');
+          state.cashBillCounts[denom] = (Number(state.cashBillCounts[denom]) || 0) + 1;
+          saveState();
+          renderCashCounter();
+        } else if (decBtn) {
+          const denom = decBtn.getAttribute('data-bill-dec');
+          state.cashBillCounts[denom] = Math.max(0, (Number(state.cashBillCounts[denom]) || 0) - 1);
+          saveState();
+          renderCashCounter();
+        }
+      });
+
+      document.getElementById('btnClearCashCounter').addEventListener('click', () => {
+        state.cashBillCounts = { 100: 0, 50: 0, 20: 0, 10: 0, 5: 0, 1: 0 };
+        saveState();
+        renderCashCounter();
+      });
+
+      document.getElementById('btnSyncCashToWallet').addEventListener('click', () => {
+        const total = CASH_DENOMINATIONS.reduce((sum, d) => sum + (Number(state.cashBillCounts[d.value]) || 0) * d.value, 0);
+        let cashAcc = state.accounts.find(a => a.type === 'cash');
+        if (!cashAcc) {
+          cashAcc = { id: 'acc_cash', name: 'Wallet & Envelope Cash', type: 'cash', balance: total, note: 'Physical cash', updatedAt: 'Today' };
+          state.accounts.push(cashAcc);
+        } else {
+          cashAcc.balance = total;
+          cashAcc.updatedAt = 'Counted bills';
+        }
+        state.ledger.unshift({
+          id: 'led_' + Date.now(),
+          date: new Date().toISOString().slice(0, 10),
+          type: 'cash_adjust',
+          amount: total,
+          accountId: cashAcc.id,
+          vibe: 'neutral',
+          note: `💵 Counted physical cash bills in wallet/envelope: ${formatMoney(total)}`
+        });
+        saveState();
+        renderAll();
+        showToast(`Physical Cash updated to ${formatMoney(total)}!`);
+      });
+
+      // Sticky Notes
+      document.getElementById('formAddStickyNote').addEventListener('submit', e => {
+        e.preventDefault();
+        const input = document.getElementById('inputStickyNoteText');
+        const text = input.value.trim();
+        if (!text) return;
+        state.stickyNotes.unshift({
+          id: 'note_' + Date.now(),
+          text,
+          createdAt: 'Just now'
+        });
+        input.value = '';
+        saveState();
+        renderStickyNotes();
+        showToast('Note pinned!');
+      });
+
+      document.getElementById('stickyNotesWall').addEventListener('click', e => {
+        const btn = e.target.closest('[data-delete-note]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-delete-note');
+        state.stickyNotes = state.stickyNotes.filter(n => n.id !== id);
+        saveState();
+        renderStickyNotes();
+      });
+
+      // Ledger Filters & Delete
+      document.getElementById('filterLedgerVibe').addEventListener('change', renderLedger);
+      document.getElementById('searchLedgerInput').addEventListener('input', renderLedger);
+      document.getElementById('ledgerEntriesContainer').addEventListener('click', e => {
+        const btn = e.target.closest('[data-delete-ledger]');
+        if (!btn) return;
+        const id = btn.getAttribute('data-delete-ledger');
+        state.ledger = state.ledger.filter(item => item.id !== id);
+        saveState();
+        renderLedger();
+      });
+
+      // Goals Creation & Micro-Contributions
+      document.getElementById('formCreateGoal').addEventListener('submit', e => {
+        e.preventDefault();
+        const title = document.getElementById('goalTitleInput').value.trim();
+        const target = Math.max(5, Number(document.getElementById('goalTargetInput').value) || 100);
+        const saved = Math.max(0, Number(document.getElementById('goalSavedInput').value) || 0);
+        const emoji = document.getElementById('goalEmojiInput').value;
+        const date = document.getElementById('goalDateInput').value;
+        const why = document.getElementById('goalWhyInput').value.trim();
+
+        state.goals.unshift({
+          id: 'goal_' + Date.now(),
+          title,
+          target,
+          saved,
+          emoji,
+          date,
+          why
+        });
+
+        saveState();
+        document.getElementById('formCreateGoal').reset();
+        renderAll();
+        showToast('New money goal launched!');
+      });
+
+      document.getElementById('goalsGridContainer').addEventListener('click', e => {
+        const addBtn = e.target.closest('[data-goal-add]');
+        const delBtn = e.target.closest('[data-goal-goal], [data-delete-goal]');
+        if (addBtn) {
+          const id = addBtn.getAttribute('data-goal-add');
+          const delta = Number(addBtn.getAttribute('data-goal-amt')) || 0;
+          const goal = state.goals.find(g => g.id === id);
+          if (goal) {
+            goal.saved = Math.max(0, (Number(goal.saved) || 0) + delta);
+            saveState();
+            renderAll();
+            showToast(`${delta >= 0 ? 'Added' : 'Adjusted'} ${formatMoney(Math.abs(delta))} on "${goal.title}"!`);
+          }
+        } else if (delBtn) {
+          const id = delBtn.getAttribute('data-delete-goal');
+          state.goals = state.goals.filter(g => g.id !== id);
+          saveState();
+          renderAll();
+        }
+      });
+
+      // Impulse Simulator & Jargon Search
+      document.getElementById('simItemPrice').addEventListener('input', renderImpulseSimulator);
+      document.getElementById('simHourlyRate').addEventListener('input', renderImpulseSimulator);
+      document.getElementById('searchJargonInput').addEventListener('input', renderJargonList);
+
+      // Export / Import Local JSON Backup & Reset Demo
+      document.getElementById('btnExportData').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `pocketcalm_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast('Downloaded local JSON backup!');
+      });
+
+      document.getElementById('inputImportFile').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          try {
+            const imported = JSON.parse(ev.target.result);
+            state = Object.assign(getDefaultState(), imported);
+            saveState();
+            renderAll();
+            showToast('Backup restored locally!');
+          } catch (err) {
+            showToast('Could not read JSON backup file.');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      document.getElementById('btnResetDemo').addEventListener('click', () => {
+        state = getDefaultState();
+        saveState();
+        renderAll();
+        showToast('Reset to fresh demo data!');
+      });
+    });
+  </script>
+</body>
+</html>

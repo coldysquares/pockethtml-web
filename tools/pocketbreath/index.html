@@ -1,0 +1,2164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PocketBreath — Local Deep Breathing Instrument</title>
+  <style>
+    :root {
+      --bg-page: #111315;
+      --chassis: #1e2124;
+      --chassis-hi: #282c31;
+      --chassis-edge: #141618;
+      --screen-bg: #0a0d0f;
+      --screen-grid: rgba(120, 210, 195, 0.06);
+      --ink: #eef2f5;
+      --ink-dim: #8b95a0;
+      --ink-muted: #5b636d;
+      --accent: #4fd1b5;
+      --accent-soft: rgba(79, 209, 181, 0.16);
+      --hold: #f5b961;
+      --exhale: #6aa8f8;
+      --danger: #f07167;
+      --btn-bg: #262a2f;
+      --btn-hover: #30353b;
+      --btn-active: #1a1d21;
+      --border: rgba(255, 255, 255, 0.08);
+      --radius-lg: 22px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 50% 0%, #1c2227 0%, var(--bg-page) 68%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.4;
+      overflow-x: hidden;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 18px 14px 36px;
+    }
+
+    .instrument {
+      width: 100%;
+      max-width: 460px;
+      background: linear-gradient(165deg, var(--chassis-hi) 0%, var(--chassis) 48%, #181a1d 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-bottom: 3px solid #0d0f11;
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow:
+        0 24px 60px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 rgba(255, 255, 255, 0.09);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Top hardware faceplate header */
+    .faceplate-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px 0;
+    }
+
+    .brand-block {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-title {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--ink);
+      margin: 0;
+    }
+
+    .brand-tag {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-dim);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border);
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+
+    .led-bank {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .led-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-dim);
+      letter-spacing: 0.05em;
+      user-select: none;
+    }
+
+    .led {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #2f353b;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .led.on-green {
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(79, 209, 181, 0.8);
+    }
+
+    .led.on-amber {
+      background: var(--hold);
+      box-shadow: 0 0 8px rgba(245, 185, 97, 0.8);
+    }
+
+    .led.on-red {
+      background: var(--danger);
+      box-shadow: 0 0 8px rgba(240, 113, 103, 0.85);
+    }
+
+    /* Recessed OLED Scope Screen */
+    .oled-bezel {
+      background: #0c0e10;
+      border-radius: 16px;
+      padding: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      box-shadow:
+        inset 0 3px 10px rgba(0, 0, 0, 0.85),
+        0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+
+    .oled-screen {
+      position: relative;
+      background: var(--screen-bg);
+      border-radius: 11px;
+      overflow: hidden;
+      border: 1px solid rgba(79, 209, 181, 0.14);
+    }
+
+    .oled-topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 12px 4px;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-dim);
+      letter-spacing: 0.06em;
+      position: relative;
+      z-index: 2;
+    }
+
+    .oled-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: var(--ink-dim);
+      font-size: 10px;
+    }
+
+    .oled-pill.active {
+      color: var(--accent);
+      border-color: rgba(79, 209, 181, 0.35);
+      background: rgba(79, 209, 181, 0.1);
+    }
+
+    .oled-pill.warn {
+      color: var(--hold);
+      border-color: rgba(245, 185, 97, 0.35);
+      background: rgba(245, 185, 97, 0.1);
+    }
+
+    .scope-wrap {
+      position: relative;
+      width: 100%;
+      height: 248px;
+    }
+
+    #scopeCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .oled-bottombar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.015);
+    }
+
+    .stat-cell {
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      border-right: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .stat-cell:last-child {
+      border-right: none;
+    }
+
+    .stat-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--ink-muted);
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+    }
+
+    .stat-value {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Status banner (for mic messages / tips, replaces alert) */
+    .status-strip {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 11px;
+      border-radius: var(--radius-sm);
+      background: rgba(245, 185, 97, 0.1);
+      border: 1px solid rgba(245, 185, 97, 0.28);
+      font-size: 12px;
+      color: #f6d59e;
+    }
+
+    .status-strip.visible {
+      display: flex;
+    }
+
+    .status-strip.info {
+      background: rgba(79, 209, 181, 0.1);
+      border-color: rgba(79, 209, 181, 0.28);
+      color: #b2efe1;
+    }
+
+    .status-dismiss {
+      background: none;
+      border: none;
+      color: inherit;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 4px;
+      opacity: 0.8;
+    }
+
+    .status-dismiss:hover {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    /* Primary Transport Controls */
+    .transport-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .hw-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      border-bottom: 2px solid #0e1012;
+      background: linear-gradient(180deg, #2b3036 0%, var(--btn-bg) 100%);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 11px 10px;
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      user-select: none;
+      min-height: 44px;
+    }
+
+    .hw-btn:hover {
+      background: linear-gradient(180deg, #333940 0%, var(--btn-hover) 100%);
+    }
+
+    .hw-btn:active {
+      transform: translateY(1px);
+      background: var(--btn-active);
+      border-bottom-width: 1px;
+    }
+
+    .hw-btn.primary {
+      background: linear-gradient(180deg, #38b89d 0%, #27947e 100%);
+      border-color: rgba(129, 240, 216, 0.35);
+      border-bottom-color: #165e50;
+      color: #061b17;
+      font-weight: 700;
+    }
+
+    .hw-btn.primary:hover {
+      background: linear-gradient(180deg, #47c9ae 0%, #2ea68e 100%);
+    }
+
+    .hw-btn.primary.running {
+      background: linear-gradient(180deg, #e5a94e 0%, #c9882f 100%);
+      border-color: rgba(255, 224, 173, 0.4);
+      border-bottom-color: #7d5216;
+      color: #1f1303;
+    }
+
+    .hw-btn.active-mic {
+      background: linear-gradient(180deg, rgba(79, 209, 181, 0.24) 0%, rgba(79, 209, 181, 0.12) 100%);
+      border-color: rgba(79, 209, 181, 0.5);
+      color: var(--accent);
+    }
+
+    .hw-btn.sim-pad {
+      width: 100%;
+      background: linear-gradient(180deg, #273238 0%, #1d252a 100%);
+      border-color: rgba(106, 168, 248, 0.32);
+      color: #b7d5fc;
+      font-size: 12px;
+      padding: 9px 12px;
+      min-height: 38px;
+    }
+
+    .hw-btn.sim-pad.breathing {
+      background: linear-gradient(180deg, rgba(79, 209, 181, 0.28) 0%, rgba(79, 209, 181, 0.14) 100%);
+      border-color: var(--accent);
+      color: var(--ink);
+      box-shadow: 0 0 14px rgba(79, 209, 181, 0.25);
+    }
+
+    /* Navigation Tabs inside the pocket unit */
+    .tab-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      background: #141619;
+      padding: 4px;
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+
+    .tab-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-dim);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      padding: 8px 4px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+    }
+
+    .tab-btn.active {
+      background: #282d33;
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
+    }
+
+    .panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      background: rgba(12, 14, 16, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    .panel.active {
+      display: flex;
+    }
+
+    /* Preset Grid */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .preset-card {
+      appearance: none;
+      text-align: left;
+      background: #1b1f23;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 11px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .preset-card:hover {
+      background: #22272c;
+    }
+
+    .preset-card.selected {
+      background: rgba(79, 209, 181, 0.1);
+      border-color: rgba(79, 209, 181, 0.55);
+    }
+
+    .preset-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .preset-ratio {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+    }
+
+    .preset-desc {
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+
+    /* Sliders & Controls */
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+    }
+
+    .slider-label {
+      color: var(--ink-dim);
+      font-weight: 500;
+    }
+
+    .slider-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--ink);
+      font-weight: 600;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #121518;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #0f1316;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 2px solid #0f1316;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+      cursor: pointer;
+    }
+
+    /* Segmented toggle */
+    .seg-control {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px;
+      background: #121518;
+      padding: 3px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-dim);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 7px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: #272d33;
+      color: var(--ink);
+    }
+
+    /* Toggle switches */
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding: 4px 0;
+    }
+
+    .toggle-info {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .toggle-title {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .toggle-sub {
+      font-size: 11px;
+      color: var(--ink-dim);
+    }
+
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      background: #121518;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      width: 18px;
+      height: 18px;
+      left: 2px;
+      top: 2px;
+      border-radius: 50%;
+      background: #8b95a0;
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .switch input:checked + .switch-track {
+      background: rgba(79, 209, 181, 0.24);
+      border-color: var(--accent);
+    }
+
+    .switch input:checked + .switch-track::after {
+      transform: translateX(18px);
+      background: var(--accent);
+    }
+
+    /* Mic level bar */
+    .meter-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: 10px;
+      background: #121518;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 9px;
+    }
+
+    .meter-track {
+      position: relative;
+      height: 10px;
+      background: #1d2227;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #4fd1b5 0%, #6aa8f8 70%, #f5b961 100%);
+      border-radius: 999px;
+      transition: width 0.05s linear;
+    }
+
+    .meter-threshold {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #f5b961;
+      left: 28%;
+      box-shadow: 0 0 6px rgba(245, 185, 97, 0.9);
+    }
+
+    .inline-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .mini-btn {
+      appearance: none;
+      background: #23282d;
+      border: 1px solid var(--border);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 7px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      flex: 1;
+      min-width: 110px;
+      text-align: center;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mini-btn:hover {
+      background: #2d333a;
+    }
+
+    .mini-btn.danger {
+      color: #f4a49d;
+      border-color: rgba(240, 113, 103, 0.3);
+    }
+
+    /* Session Log */
+    .log-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 210px;
+      overflow-y: auto;
+    }
+
+    .log-empty {
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-dim);
+      padding: 18px 8px;
+    }
+
+    .log-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #171a1e;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+
+    .log-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .log-title {
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .log-meta {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--ink-dim);
+    }
+
+    .log-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--accent);
+      background: rgba(79, 209, 181, 0.1);
+      padding: 3px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .footer-note {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--ink-muted);
+      padding: 0 2px;
+    }
+
+    @media (max-width: 390px) {
+      .instrument {
+        padding: 12px;
+      }
+      .preset-grid {
+        grid-template-columns: 1fr;
+      }
+      .transport-row {
+        grid-template-columns: 1fr 1fr;
+      }
+      .transport-row .hw-btn.primary {
+        grid-column: span 2;
+      }
+      .scope-wrap {
+        height: 224px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="instrument" aria-label="PocketBreath deep breathing instrument">
+    <!-- Top Faceplate -->
+    <header class="faceplate-top">
+      <div class="brand-block">
+        <h1 class="brand-title">PocketBreath</h1>
+        <span class="brand-tag">LOCAL · OFFLINE</span>
+      </div>
+      <div class="led-bank" aria-label="Instrument status indicators">
+        <div class="led-item"><span class="led" id="ledRun"></span>RUN</div>
+        <div class="led-item"><span class="led" id="ledMic"></span>MIC</div>
+        <div class="led-item"><span class="led on-green" id="ledAudio"></span>SND</div>
+      </div>
+    </header>
+
+    <!-- Recessed OLED Scope -->
+    <section class="oled-bezel">
+      <div class="oled-screen">
+        <div class="oled-topbar">
+          <span id="topModeLabel">BOX · 4-4-4-4</span>
+          <span class="oled-pill" id="micStatusPill">MIC OFF</span>
+        </div>
+
+        <div class="scope-wrap">
+          <canvas id="scopeCanvas" aria-label="Breathing pacer and live breath acoustic scope"></canvas>
+        </div>
+
+        <div class="oled-bottombar">
+          <div class="stat-cell">
+            <span class="stat-label">Cycle</span>
+            <span class="stat-value" id="statCycle">0 / 6</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label">Elapsed</span>
+            <span class="stat-value" id="statElapsed">00:00</span>
+          </div>
+          <div class="stat-cell">
+            <span class="stat-label" id="statThirdLabel">Breath Sync</span>
+            <span class="stat-value" id="statThirdValue">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- In-page Status / Notice Strip -->
+    <div class="status-strip" id="statusStrip" role="status" aria-live="polite">
+      <span id="statusText"></span>
+      <button type="button" class="status-dismiss" id="statusDismiss" aria-label="Dismiss message">OK</button>
+    </div>
+
+    <!-- Transport Controls -->
+    <section class="transport-row">
+      <button type="button" class="hw-btn primary" id="btnStartPause">▶ Start</button>
+      <button type="button" class="hw-btn" id="btnMicToggle">🎙 Listen</button>
+      <button type="button" class="hw-btn" id="btnReset">↺ Reset</button>
+    </section>
+
+    <!-- Tactile Practice / Sim Breath Pad (visible when mic is off or in sim mode) -->
+    <button type="button" class="hw-btn sim-pad" id="btnSimBreath" aria-label="Hold to simulate breath airflow">
+      Hold here (or press B) to test breath sensor without mic
+    </button>
+
+    <!-- Section Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="Instrument controls">
+      <button type="button" class="tab-btn active" data-tab="presets" role="tab" aria-selected="true">PATTERNS</button>
+      <button type="button" class="tab-btn" data-tab="timing" role="tab" aria-selected="false">TIMING</button>
+      <button type="button" class="tab-btn" data-tab="listen" role="tab" aria-selected="false">LISTEN</button>
+      <button type="button" class="tab-btn" data-tab="log" role="tab" aria-selected="false">AUDIO/LOG</button>
+    </nav>
+
+    <!-- TAB 1: PATTERNS -->
+    <section class="panel active" id="panel-presets" role="tabpanel">
+      <div class="preset-grid" id="presetGrid">
+        <button type="button" class="preset-card selected" data-preset="box">
+          <span class="preset-name">Box Breathing</span>
+          <span class="preset-ratio">4 · 4 · 4 · 4s</span>
+          <span class="preset-desc">Steady focus &amp; nervous reset</span>
+        </button>
+        <button type="button" class="preset-card" data-preset="relax478">
+          <span class="preset-name">4-7-8 Downshift</span>
+          <span class="preset-ratio">4 · 7 · 8 · 0s</span>
+          <span class="preset-desc">Long exhale for winding down</span>
+        </button>
+        <button type="button" class="preset-card" data-preset="coherent">
+          <span class="preset-name">Coherent 5.5</span>
+          <span class="preset-ratio">5.5 · 0 · 5.5 · 0s</span>
+          <span class="preset-desc">Smooth resonance (~5.5 BPM)</span>
+        </button>
+        <button type="button" class="preset-card" data-preset="sigh">
+          <span class="preset-name">Physiological Sigh</span>
+          <span class="preset-ratio">2.5+1.5 · 0 · 6s</span>
+          <span class="preset-desc">Double inhale, extended sigh</span>
+        </button>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span class="slider-label">Session Length (Cycles)</span>
+          <span class="slider-val" id="valCycles">6 cycles (~1m 36s)</span>
+        </div>
+        <input type="range" id="rngCycles" min="0" max="20" step="1" value="6" />
+      </div>
+    </section>
+
+    <!-- TAB 2: CUSTOM TIMING -->
+    <section class="panel" id="panel-timing" role="tabpanel">
+      <div class="control-group">
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-label">Inhale</span>
+            <span class="slider-val" id="valInhale">4.0s</span>
+          </div>
+          <input type="range" id="rngInhale" min="1.5" max="10" step="0.5" value="4" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-label">Hold (Full)</span>
+            <span class="slider-val" id="valHoldIn">4.0s</span>
+          </div>
+          <input type="range" id="rngHoldIn" min="0" max="10" step="0.5" value="4" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-label">Exhale</span>
+            <span class="slider-val" id="valExhale">4.0s</span>
+          </div>
+          <input type="range" id="rngExhale" min="2" max="12" step="0.5" value="4" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-label">Hold (Empty)</span>
+            <span class="slider-val" id="valHoldOut">4.0s</span>
+          </div>
+          <input type="range" id="rngHoldOut" min="0" max="10" step="0.5" value="4" />
+        </div>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-title">Double-Inhale Top-Up</span>
+          <span class="toggle-sub">Adds a quick second sip at the end of inhale</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="chkDoubleInhale" />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+    </section>
+
+    <!-- TAB 3: BREATH LISTENER -->
+    <section class="panel" id="panel-listen" role="tabpanel">
+      <div class="seg-control" role="group" aria-label="Listener behavior mode">
+        <button type="button" class="seg-btn active" data-listen-mode="coach">Sync Coach</button>
+        <button type="button" class="seg-btn" data-listen-mode="follow">Follow My Breath</button>
+      </div>
+
+      <div class="meter-box">
+        <div class="slider-head">
+          <span class="slider-label">Live Airflow Level</span>
+          <span class="slider-val" id="valMicDb">-∞ dB · QUIET</span>
+        </div>
+        <div class="meter-track">
+          <div class="meter-fill" id="meterFill"></div>
+          <div class="meter-threshold" id="meterThreshold"></div>
+        </div>
+        <div class="slider-row">
+          <div class="slider-head">
+            <span class="slider-label">Detection Threshold</span>
+            <span class="slider-val" id="valThreshold">28%</span>
+          </div>
+          <input type="range" id="rngThreshold" min="5" max="85" step="1" value="28" />
+        </div>
+      </div>
+
+      <div class="inline-actions">
+        <button type="button" class="mini-btn" id="btnCalibrate">Calibrate Room (2s)</button>
+        <button type="button" class="mini-btn" id="btnMicPanelToggle">Enable Mic</button>
+      </div>
+    </section>
+
+    <!-- TAB 4: AUDIO & SESSION LOG -->
+    <section class="panel" id="panel-log" role="tabpanel">
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-title">Phase Chimes</span>
+          <span class="toggle-sub">Soft harmonic cues on inhale, hold, and exhale</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="chkChimes" checked />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <div class="toggle-row">
+        <div class="toggle-info">
+          <span class="toggle-title">Breath Wind Swell</span>
+          <span class="toggle-sub">Filtered noise swell so you can close your eyes</span>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="chkSwell" checked />
+          <span class="switch-track"></span>
+        </label>
+      </div>
+
+      <div class="slider-row">
+        <div class="slider-head">
+          <span class="slider-label">Master Volume</span>
+          <span class="slider-val" id="valVolume">65%</span>
+        </div>
+        <input type="range" id="rngVolume" min="0" max="100" step="1" value="65" />
+      </div>
+
+      <div class="slider-head" style="margin-top: 4px;">
+        <span class="slider-label">Recent Local Sessions</span>
+        <button type="button" class="status-dismiss" id="btnClearLog" style="color: var(--ink-dim);">Clear</button>
+      </div>
+      <div class="log-list" id="logList">
+        <div class="log-empty">Complete a session to record it locally on this device.</div>
+      </div>
+    </section>
+
+    <footer class="footer-note">
+      <span>100% LOCAL · AUDIO NEVER LEAVES DEVICE</span>
+      <span>SPACE: PLAY · M: MUTE</span>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'pocketbreath_sessions_v1';
+
+      const PRESETS = {
+        box: {
+          name: 'Box',
+          inhale: 4,
+          holdIn: 4,
+          exhale: 4,
+          holdOut: 4,
+          doubleInhale: false
+        },
+        relax478: {
+          name: '4-7-8',
+          inhale: 4,
+          holdIn: 7,
+          exhale: 8,
+          holdOut: 0,
+          doubleInhale: false
+        },
+        coherent: {
+          name: 'Coherent',
+          inhale: 5.5,
+          holdIn: 0,
+          exhale: 5.5,
+          holdOut: 0,
+          doubleInhale: false
+        },
+        sigh: {
+          name: 'Phys. Sigh',
+          inhale: 4,
+          holdIn: 0,
+          exhale: 6,
+          holdOut: 0,
+          doubleInhale: true
+        }
+      };
+
+      const state = {
+        presetKey: 'box',
+        presetName: 'Box',
+        inhale: 4,
+        holdIn: 4,
+        exhale: 4,
+        holdOut: 4,
+        doubleInhale: false,
+        targetCycles: 6, // 0 = endless
+
+        running: false,
+        completed: false,
+        phaseIndex: 0, // 0: inhale, 1: holdIn, 2: exhale, 3: holdOut
+        phaseElapsed: 0,
+        totalElapsed: 0,
+        cyclesDone: 0,
+        lastFrameTime: 0,
+
+        // Audio synthesis
+        chimesEnabled: true,
+        swellEnabled: true,
+        volume: 0.65,
+        muted: false,
+        audioCtx: null,
+        masterGain: null,
+        swellNode: null,
+        swellFilter: null,
+        swellGain: null,
+
+        // Mic & breath detection
+        micActive: false,
+        micStream: null,
+        micSource: null,
+        analyser: null,
+        freqData: null,
+        timeData: null,
+        listenMode: 'coach', // 'coach' | 'follow'
+        threshold: 0.28, // 0..1 normalized meter scale
+        smoothedLevel: 0,
+        currentDb: -100,
+        breathDetected: false,
+        simBreathHeld: false,
+        calibrating: false,
+        calSamples: [],
+
+        // Sync coach metrics
+        syncSamples: 0,
+        syncMatches: 0,
+
+        // Follow-my-breath detector state
+        followPhase: 'idle', // 'idle' | 'inhale' | 'exhale'
+        followBreathCount: 0,
+        followBreathTimestamps: [],
+        followInhaleActive: false,
+        followStateSince: 0,
+        estimatedBpm: 0,
+
+        // Visual waveform history
+        waveHistory: new Array(96).fill(0),
+        visualLung: 0.15, // 0..1 expansion
+
+        // Saved sessions
+        sessions: []
+      };
+
+      // DOM elements
+      const el = {
+        canvas: document.getElementById('scopeCanvas'),
+        ledRun: document.getElementById('ledRun'),
+        ledMic: document.getElementById('ledMic'),
+        ledAudio: document.getElementById('ledAudio'),
+        topModeLabel: document.getElementById('topModeLabel'),
+        micStatusPill: document.getElementById('micStatusPill'),
+        statCycle: document.getElementById('statCycle'),
+        statElapsed: document.getElementById('statElapsed'),
+        statThirdLabel: document.getElementById('statThirdLabel'),
+        statThirdValue: document.getElementById('statThirdValue'),
+        statusStrip: document.getElementById('statusStrip'),
+        statusText: document.getElementById('statusText'),
+        statusDismiss: document.getElementById('statusDismiss'),
+
+        btnStartPause: document.getElementById('btnStartPause'),
+        btnMicToggle: document.getElementById('btnMicToggle'),
+        btnMicPanelToggle: document.getElementById('btnMicPanelToggle'),
+        btnReset: document.getElementById('btnReset'),
+        btnSimBreath: document.getElementById('btnSimBreath'),
+        btnCalibrate: document.getElementById('btnCalibrate'),
+        btnClearLog: document.getElementById('btnClearLog'),
+
+        presetCards: Array.from(document.querySelectorAll('.preset-card')),
+        tabBtns: Array.from(document.querySelectorAll('.tab-btn')),
+        panels: {
+          presets: document.getElementById('panel-presets'),
+          timing: document.getElementById('panel-timing'),
+          listen: document.getElementById('panel-listen'),
+          log: document.getElementById('panel-log')
+        },
+        segBtns: Array.from(document.querySelectorAll('.seg-btn')),
+
+        rngCycles: document.getElementById('rngCycles'),
+        valCycles: document.getElementById('valCycles'),
+        rngInhale: document.getElementById('rngInhale'),
+        valInhale: document.getElementById('valInhale'),
+        rngHoldIn: document.getElementById('rngHoldIn'),
+        valHoldIn: document.getElementById('valHoldIn'),
+        rngExhale: document.getElementById('rngExhale'),
+        valExhale: document.getElementById('valExhale'),
+        rngHoldOut: document.getElementById('rngHoldOut'),
+        valHoldOut: document.getElementById('valHoldOut'),
+        chkDoubleInhale: document.getElementById('chkDoubleInhale'),
+
+        valMicDb: document.getElementById('valMicDb'),
+        meterFill: document.getElementById('meterFill'),
+        meterThreshold: document.getElementById('meterThreshold'),
+        rngThreshold: document.getElementById('rngThreshold'),
+        valThreshold: document.getElementById('valThreshold'),
+
+        chkChimes: document.getElementById('chkChimes'),
+        chkSwell: document.getElementById('chkSwell'),
+        rngVolume: document.getElementById('rngVolume'),
+        valVolume: document.getElementById('valVolume'),
+        logList: document.getElementById('logList')
+      };
+
+      const ctx = el.canvas.getContext('2d');
+      let canvasWidth = 400;
+      let canvasHeight = 248;
+      let rafId = null;
+
+      // ---------- Utility helpers ----------
+      function showStatus(msg, isInfo) {
+        el.statusText.textContent = msg;
+        el.statusStrip.classList.toggle('info', !!isInfo);
+        el.statusStrip.classList.add('visible');
+      }
+
+      function hideStatus() {
+        el.statusStrip.classList.remove('visible');
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec));
+        const m = Math.floor(s / 60);
+        const rem = s % 60;
+        return String(m).padStart(2, '0') + ':' + String(rem).padStart(2, '0');
+      }
+
+      function formatSec(sec) {
+        return Number.isInteger(sec) ? sec.toFixed(0) : sec.toFixed(1);
+      }
+
+      function getPhases() {
+        const list = [];
+        if (state.doubleInhale) {
+          const first = Math.max(1, +(state.inhale * 0.65).toFixed(1));
+          const second = Math.max(0.8, +(state.inhale - first).toFixed(1));
+          list.push({ id: 'inhale', label: 'INHALE', duration: first, color: '#4fd1b5', airflowExpected: true });
+          list.push({ id: 'inhale2', label: 'TOP-UP', duration: second, color: '#6ee7ce', airflowExpected: true });
+        } else {
+          list.push({ id: 'inhale', label: 'INHALE', duration: state.inhale, color: '#4fd1b5', airflowExpected: true });
+        }
+        if (state.holdIn > 0) {
+          list.push({ id: 'holdIn', label: 'HOLD', duration: state.holdIn, color: '#f5b961', airflowExpected: false });
+        }
+        list.push({ id: 'exhale', label: 'EXHALE', duration: state.exhale, color: '#6aa8f8', airflowExpected: true });
+        if (state.holdOut > 0) {
+          list.push({ id: 'holdOut', label: 'HOLD', duration: state.holdOut, color: '#f5b961', airflowExpected: false });
+        }
+        return list;
+      }
+
+      function getCycleDuration() {
+        return state.inhale + state.holdIn + state.exhale + state.holdOut;
+      }
+
+      function loadSessions() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed)) state.sessions = parsed.slice(0, 20);
+          }
+        } catch (e) {
+          state.sessions = [];
+        }
+        renderLog();
+      }
+
+      function saveSessionRecord(entry) {
+        state.sessions.unshift(entry);
+        state.sessions = state.sessions.slice(0, 20);
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.sessions));
+        } catch (e) {
+          // Ignore storage restrictions
+        }
+        renderLog();
+      }
+
+      function renderLog() {
+        if (!state.sessions.length) {
+          el.logList.innerHTML = '<div class="log-empty">Complete a session to record it locally on this device.</div>';
+          return;
+        }
+        el.logList.innerHTML = state.sessions.map(function (item) {
+          const syncText = item.syncPct !== null && item.syncPct !== undefined
+            ? ' · ' + item.syncPct + '% sync'
+            : '';
+          return (
+            '<div class="log-item">' +
+              '<div class="log-left">' +
+                '<span class="log-title">' + item.preset + ' (' + item.cycles + ' cyc)</span>' +
+                '<span class="log-meta">' + item.date + syncText + '</span>' +
+              '</div>' +
+              '<span class="log-badge">' + item.duration + '</span>' +
+            '</div>'
+          );
+        }).join('');
+      }
+
+      // ---------- Web Audio Synthesis ----------
+      function ensureAudioContext() {
+        if (!state.audioCtx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return null;
+          state.audioCtx = new AudioCtx();
+          state.masterGain = state.audioCtx.createGain();
+          state.masterGain.gain.value = state.muted ? 0 : state.volume;
+          state.masterGain.connect(state.audioCtx.destination);
+          setupWindSwell();
+        }
+        if (state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume().catch(function () {});
+        }
+        return state.audioCtx;
+      }
+
+      function setupWindSwell() {
+        if (!state.audioCtx || state.swellNode) return;
+        const sampleRate = state.audioCtx.sampleRate;
+        const bufferSize = sampleRate * 2;
+        const buffer = state.audioCtx.createBuffer(1, bufferSize, sampleRate);
+        const output = buffer.getChannelData(0);
+        // Smooth brown/pink-ish noise
+        let lastOut = 0;
+        for (let i = 0; i < bufferSize; i++) {
+          const white = Math.random() * 2 - 1;
+          output[i] = (lastOut + 0.04 * white) / 1.04;
+          lastOut = output[i];
+          output[i] *= 2.8;
+        }
+        const src = state.audioCtx.createBufferSource();
+        src.buffer = buffer;
+        src.loop = true;
+
+        const filter = state.audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 320;
+        filter.Q.value = 0.9;
+
+        const gain = state.audioCtx.createGain();
+        gain.gain.value = 0.0001;
+
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(state.masterGain);
+        src.start();
+
+        state.swellNode = src;
+        state.swellFilter = filter;
+        state.swellGain = gain;
+      }
+
+      function playPhaseChime(phaseId) {
+        if (!state.chimesEnabled || state.muted || state.volume <= 0.01) return;
+        const ac = ensureAudioContext();
+        if (!ac) return;
+
+        const now = ac.currentTime;
+        const osc = ac.createOscillator();
+        const env = ac.createGain();
+
+        let freq = 396;
+        let dur = 0.65;
+        if (phaseId === 'inhale') {
+          freq = 432;
+        } else if (phaseId === 'inhale2') {
+          freq = 528;
+          dur = 0.45;
+        } else if (phaseId === 'exhale') {
+          freq = 324;
+          dur = 0.8;
+        } else if (phaseId === 'complete') {
+          freq = 528;
+          dur = 1.2;
+        } else {
+          // hold
+          freq = 360;
+          dur = 0.35;
+        }
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        env.gain.setValueAtTime(0.0001, now);
+        env.gain.exponentialRampToValueAtTime(0.18, now + 0.03);
+        env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(env);
+        env.connect(state.masterGain);
+        osc.start(now);
+        osc.stop(now + dur + 0.04);
+      }
+
+      function updateWindSwell(phaseId, progress) {
+        if (!state.swellGain || !state.audioCtx) return;
+        const now = state.audioCtx.currentTime;
+        if (!state.running || !state.swellEnabled || state.muted || state.listenMode === 'follow') {
+          state.swellGain.gain.setTargetAtTime(0.0001, now, 0.12);
+          return;
+        }
+
+        if (phaseId === 'inhale' || phaseId === 'inhale2') {
+          const env = Math.sin(progress * Math.PI);
+          state.swellGain.gain.setTargetAtTime(0.02 + env * 0.14, now, 0.08);
+          state.swellFilter.frequency.setTargetAtTime(260 + progress * 420, now, 0.08);
+        } else if (phaseId === 'exhale') {
+          const env = Math.sin(progress * Math.PI);
+          state.swellGain.gain.setTargetAtTime(0.015 + env * 0.11, now, 0.08);
+          state.swellFilter.frequency.setTargetAtTime(520 - progress * 300, now, 0.08);
+        } else {
+          state.swellGain.gain.setTargetAtTime(0.0001, now, 0.1);
+        }
+      }
+
+      function updateMasterVolume() {
+        if (state.masterGain && state.audioCtx) {
+          state.masterGain.gain.setTargetAtTime(state.muted ? 0 : state.volume, state.audioCtx.currentTime, 0.04);
+        }
+        el.ledAudio.className = 'led' + (!state.muted && state.volume > 0 && (state.chimesEnabled || state.swellEnabled) ? ' on-green' : '');
+      }
+
+      // ---------- Microphone Breath Listener ----------
+      async function startMic() {
+        if (state.micActive) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showStatus('Microphone API is unavailable in this browser. Use the Hold-to-Test Breath pad below to try breath sync.', false);
+          return;
+        }
+        try {
+          const ac = ensureAudioContext();
+          if (!ac) {
+            showStatus('Web Audio is unavailable in this browser.', false);
+            return;
+          }
+          let stream;
+          try {
+            stream = await navigator.mediaDevices.getUserMedia({
+              audio: {
+                echoCancellation: false,
+                noiseSuppression: false,
+                autoGainControl: false
+              }
+            });
+          } catch (constraintErr) {
+            stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          }
+          const src = ac.createMediaStreamSource(stream);
+          const analyser = ac.createAnalyser();
+          analyser.fftSize = 512;
+          analyser.smoothingTimeConstant = 0.72;
+          src.connect(analyser);
+
+          state.micStream = stream;
+          state.micSource = src;
+          state.analyser = analyser;
+          state.freqData = new Uint8Array(analyser.frequencyBinCount);
+          state.timeData = new Uint8Array(analyser.fftSize);
+          state.micActive = true;
+
+          updateMicUI();
+          showStatus('Mic listening locally. Tap "Calibrate Room" in the Listen tab for best sensitivity.', true);
+        } catch (err) {
+          showStatus('Mic access was blocked or unavailable. You can still test breath sync using the Hold-to-Test pad below.', false);
+          state.micActive = false;
+          updateMicUI();
+        }
+      }
+
+      function stopMic() {
+        if (state.micStream) {
+          state.micStream.getTracks().forEach(function (t) { t.stop(); });
+        }
+        if (state.micSource) {
+          try { state.micSource.disconnect(); } catch (e) {}
+        }
+        state.micStream = null;
+        state.micSource = null;
+        state.analyser = null;
+        state.micActive = false;
+        state.calibrating = false;
+        state.smoothedLevel = 0;
+        state.breathDetected = false;
+        updateMicUI();
+      }
+
+      function toggleMic() {
+        if (state.micActive) {
+          stopMic();
+        } else {
+          startMic();
+        }
+      }
+
+      function calibrateRoom() {
+        if (!state.micActive) {
+          showStatus('Enable the microphone first to calibrate your room noise floor.', false);
+          return;
+        }
+        state.calibrating = true;
+        state.calSamples = [];
+        el.btnCalibrate.textContent = 'Listening (2s)...';
+        showStatus('Stay quiet for 2 seconds while PocketBreath measures room noise...', true);
+        setTimeout(function () {
+          state.calibrating = false;
+          el.btnCalibrate.textContent = 'Calibrate Room (2s)';
+          if (state.calSamples.length > 0) {
+            const avg = state.calSamples.reduce(function (a, b) { return a + b; }, 0) / state.calSamples.length;
+            const peak = Math.max.apply(null, state.calSamples);
+            const nextThresh = Math.min(0.82, Math.max(0.08, +(Math.max(avg * 1.9, peak * 1.25) + 0.05).toFixed(2)));
+            state.threshold = nextThresh;
+            const pct = Math.round(nextThresh * 100);
+            el.rngThreshold.value = String(pct);
+            el.valThreshold.textContent = pct + '%';
+            el.meterThreshold.style.left = pct + '%';
+            showStatus('Calibrated! Threshold set to ' + pct + '% above your room noise floor.', true);
+          }
+        }, 2000);
+      }
+
+      function sampleBreathInput(nowMs) {
+        let level = 0;
+        let db = -96;
+
+        if (state.micActive && state.analyser && state.timeData && state.freqData) {
+          state.analyser.getByteTimeDomainData(state.timeData);
+          state.analyser.getByteFrequencyData(state.freqData);
+
+          // RMS time-domain energy
+          let sumSq = 0;
+          for (let i = 0; i < state.timeData.length; i++) {
+            const v = (state.timeData[i] - 128) / 128;
+            sumSq += v * v;
+          }
+          const rms = Math.sqrt(sumSq / state.timeData.length);
+
+          // Breath airflow sits strongly in 200Hz–2800Hz broadband hiss
+          let breathBandSum = 0;
+          const startBin = 3;
+          const endBin = Math.min(48, state.freqData.length - 1);
+          for (let b = startBin; b <= endBin; b++) {
+            breathBandSum += state.freqData[b] / 255;
+          }
+          const bandAvg = breathBandSum / Math.max(1, endBin - startBin + 1);
+
+          level = Math.min(1, rms * 3.4 * 0.55 + bandAvg * 1.45 * 0.45);
+          db = rms > 0.0001 ? Math.max(-96, Math.round(20 * Math.log10(rms))) : -96;
+
+          if (state.calibrating) {
+            state.calSamples.push(level);
+          }
+        } else if (state.simBreathHeld) {
+          // Smooth organic simulated breath airflow
+          level = Math.min(1, state.threshold + 0.28 + Math.sin(nowMs * 0.009) * 0.08);
+          db = -24;
+        }
+
+        // Smooth envelope
+        state.smoothedLevel = state.smoothedLevel * 0.78 + level * 0.22;
+        state.currentDb = db;
+        const detected = (state.micActive || state.simBreathHeld) && state.smoothedLevel >= state.threshold;
+        state.breathDetected = detected;
+
+        // Push to waveform history
+        state.waveHistory.push(state.smoothedLevel);
+        if (state.waveHistory.length > 96) state.waveHistory.shift();
+
+        // Update meter UI
+        const pct = Math.min(100, Math.round(state.smoothedLevel * 100));
+        el.meterFill.style.width = pct + '%';
+        if (state.micActive || state.simBreathHeld) {
+          const tag = detected ? 'BREATH' : 'QUIET';
+          el.valMicDb.textContent = (db <= -90 ? '-∞' : db) + ' dB · ' + tag;
+        } else {
+          el.valMicDb.textContent = '-∞ dB · OFF';
+        }
+
+        // Update top OLED pill
+        if (state.calibrating) {
+          el.micStatusPill.textContent = 'CALIBRATING';
+          el.micStatusPill.className = 'oled-pill warn';
+        } else if (state.micActive || state.simBreathHeld) {
+          const prefix = state.micActive ? 'MIC' : 'SIM';
+          el.micStatusPill.textContent = detected ? prefix + ' · BREATH' : prefix + ' · QUIET';
+          el.micStatusPill.className = 'oled-pill' + (detected ? ' active' : '');
+        } else {
+          el.micStatusPill.textContent = 'MIC OFF';
+          el.micStatusPill.className = 'oled-pill';
+        }
+
+        // Follow-my-breath detector logic
+        if (state.running && state.listenMode === 'follow') {
+          updateFollowDetector(nowMs, detected);
+        }
+      }
+
+      function updateFollowDetector(nowMs, detected) {
+        const minPhaseMs = 850;
+        if (detected && !state.followInhaleActive) {
+          if (nowMs - state.followStateSince > minPhaseMs) {
+            state.followInhaleActive = true;
+            state.followStateSince = nowMs;
+            // Alternate inhale/exhale on each distinct breath airflow burst
+            if (state.followPhase === 'inhale') {
+              state.followPhase = 'exhale';
+              playPhaseChime('exhale');
+            } else {
+              state.followPhase = 'inhale';
+              state.followBreathCount += 1;
+              state.followBreathTimestamps.push(nowMs);
+              if (state.followBreathTimestamps.length > 6) {
+                state.followBreathTimestamps.shift();
+              }
+              if (state.followBreathTimestamps.length >= 2) {
+                const spanSec = (state.followBreathTimestamps[state.followBreathTimestamps.length - 1] - state.followBreathTimestamps[0]) / 1000;
+                const intervals = state.followBreathTimestamps.length - 1;
+                if (spanSec > 0) {
+                  state.estimatedBpm = Math.round((intervals / spanSec) * 60 * 10) / 10;
+                }
+              }
+              state.cyclesDone = state.followBreathCount;
+              playPhaseChime('inhale');
+            }
+          }
+        } else if (!detected && state.followInhaleActive) {
+          if (nowMs - state.followStateSince > 450) {
+            state.followInhaleActive = false;
+            state.followStateSince = nowMs;
+          }
+        }
+      }
+
+      // ---------- UI Updates ----------
+      function updateHeaderLabel() {
+        const ratio = state.doubleInhale
+          ? formatSec(+(state.inhale * 0.65).toFixed(1)) + '+' + formatSec(+(state.inhale * 0.35).toFixed(1)) + '-' + formatSec(state.exhale)
+          : [state.inhale, state.holdIn, state.exhale, state.holdOut].map(formatSec).join('-');
+        const modeTag = state.listenMode === 'follow' ? 'FOLLOW' : state.presetName.toUpperCase();
+        el.topModeLabel.textContent = modeTag + ' · ' + ratio;
+      }
+
+      function updateCyclesLabel() {
+        if (state.targetCycles === 0) {
+          el.valCycles.textContent = 'Endless (∞)';
+        } else {
+          const totalSec = Math.round(getCycleDuration() * state.targetCycles);
+          el.valCycles.textContent = state.targetCycles + ' cycles (~' + formatTime(totalSec) + ')';
+        }
+        updateStatsUI();
+      }
+
+      function updateTimingSlidersUI() {
+        el.rngInhale.value = String(state.inhale);
+        el.valInhale.textContent = state.inhale.toFixed(1) + 's';
+        el.rngHoldIn.value = String(state.holdIn);
+        el.valHoldIn.textContent = state.holdIn.toFixed(1) + 's';
+        el.rngExhale.value = String(state.exhale);
+        el.valExhale.textContent = state.exhale.toFixed(1) + 's';
+        el.rngHoldOut.value = String(state.holdOut);
+        el.valHoldOut.textContent = state.holdOut.toFixed(1) + 's';
+        el.chkDoubleInhale.checked = state.doubleInhale;
+        updateHeaderLabel();
+        updateCyclesLabel();
+      }
+
+      function updateMicUI() {
+        el.btnMicToggle.classList.toggle('active-mic', state.micActive);
+        el.btnMicToggle.textContent = state.micActive ? '🎙 Mic On' : '🎙 Listen';
+        el.btnMicPanelToggle.textContent = state.micActive ? 'Disable Mic' : 'Enable Mic';
+        el.ledMic.className = 'led' + (state.micActive ? ' on-red' : '');
+      }
+
+      function updateTransportUI() {
+        el.btnStartPause.classList.toggle('running', state.running);
+        el.btnStartPause.textContent = state.running ? '⏸ Pause' : (state.totalElapsed > 0 && !state.completed ? '▶ Resume' : '▶ Start');
+        el.ledRun.className = 'led' + (state.running ? ' on-green' : (state.totalElapsed > 0 && !state.completed ? ' on-amber' : ''));
+      }
+
+      function updateStatsUI() {
+        if (state.listenMode === 'follow') {
+          el.statCycle.textContent = String(state.followBreathCount) + ' br';
+          el.statThirdLabel.textContent = 'Est. Pace';
+          el.statThirdValue.textContent = state.estimatedBpm > 0 ? state.estimatedBpm.toFixed(1) + ' BPM' : 'Listening';
+        } else {
+          el.statCycle.textContent = state.targetCycles === 0
+            ? String(state.cyclesDone) + ' / ∞'
+            : String(state.cyclesDone) + ' / ' + String(state.targetCycles);
+          el.statThirdLabel.textContent = 'Breath Sync';
+          if (state.syncSamples > 8) {
+            const pct = Math.round((state.syncMatches / state.syncSamples) * 100);
+            el.statThirdValue.textContent = pct + '%';
+          } else {
+            el.statThirdValue.textContent = (state.micActive || state.simBreathHeld) ? 'Tracking' : '—';
+          }
+        }
+        el.statElapsed.textContent = formatTime(state.totalElapsed);
+      }
+
+      function selectPreset(key) {
+        const p = PRESETS[key];
+        if (!p) return;
+        state.presetKey = key;
+        state.presetName = p.name;
+        state.inhale = p.inhale;
+        state.holdIn = p.holdIn;
+        state.exhale = p.exhale;
+        state.holdOut = p.holdOut;
+        state.doubleInhale = p.doubleInhale;
+        el.presetCards.forEach(function (card) {
+          card.classList.toggle('selected', card.dataset.preset === key);
+        });
+        resetSession(false);
+        updateTimingSlidersUI();
+      }
+
+      function markCustomPreset() {
+        state.presetKey = 'custom';
+        state.presetName = 'Custom';
+        el.presetCards.forEach(function (card) {
+          card.classList.remove('selected');
+        });
+        updateHeaderLabel();
+        updateCyclesLabel();
+      }
+
+      // ---------- Session Control ----------
+      function startOrPause() {
+        ensureAudioContext();
+        if (state.completed) {
+          resetSession(false);
+        }
+        state.running = !state.running;
+        if (state.running) {
+          state.lastFrameTime = performance.now();
+          if (state.totalElapsed === 0 && state.listenMode === 'coach') {
+            const phases = getPhases();
+            playPhaseChime(phases[0].id);
+          }
+          if (state.listenMode === 'follow' && !state.micActive && !state.simBreathHeld) {
+            showStatus('Follow Mode listens for your breath. Tap "Listen" for mic or hold the Test Breath pad.', true);
+          }
+        } else {
+          updateWindSwell('hold', 0);
+        }
+        updateTransportUI();
+      }
+
+      function resetSession(keepStatus) {
+        state.running = false;
+        state.completed = false;
+        state.phaseIndex = 0;
+        state.phaseElapsed = 0;
+        state.totalElapsed = 0;
+        state.cyclesDone = 0;
+        state.syncSamples = 0;
+        state.syncMatches = 0;
+        state.followPhase = 'idle';
+        state.followBreathCount = 0;
+        state.followBreathTimestamps = [];
+        state.followInhaleActive = false;
+        state.estimatedBpm = 0;
+        state.visualLung = 0.15;
+        if (!keepStatus) hideStatus();
+        updateWindSwell('hold', 0);
+        updateTransportUI();
+        updateStatsUI();
+      }
+
+      function finishSession() {
+        state.running = false;
+        state.completed = true;
+        updateWindSwell('hold', 0);
+        playPhaseChime('complete');
+        updateTransportUI();
+
+        const syncPct = state.syncSamples > 8
+          ? Math.round((state.syncMatches / state.syncSamples) * 100)
+          : null;
+        const now = new Date();
+        const dateStr = now.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) +
+          ' ' + now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+
+        saveSessionRecord({
+          preset: state.presetName,
+          cycles: state.cyclesDone,
+          duration: formatTime(state.totalElapsed),
+          syncPct: syncPct,
+          date: dateStr
+        });
+
+        showStatus('Session complete — ' + state.cyclesDone + ' cycles logged locally.', true);
+      }
+
+      // ---------- Canvas Scope Renderer ----------
+      function resizeCanvas() {
+        const rect = el.canvas.parentElement.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvasWidth = Math.max(240, rect.width);
+        canvasHeight = Math.max(200, rect.height);
+        el.canvas.width = Math.round(canvasWidth * dpr);
+        el.canvas.height = Math.round(canvasHeight * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      function drawScope(nowMs) {
+        const w = canvasWidth;
+        const h = canvasHeight;
+        const cx = w / 2;
+        const cy = h * 0.46;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Subtle OLED oscilloscope grid
+        ctx.strokeStyle = 'rgba(79, 209, 181, 0.06)';
+        ctx.lineWidth = 1;
+        const step = 28;
+        ctx.beginPath();
+        for (let x = step; x < w; x += step) {
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+        }
+        for (let y = step; y < h; y += step) {
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+        }
+        ctx.stroke();
+
+        // Determine active phase display
+        const phases = getPhases();
+        const currentPhase = phases[state.phaseIndex] || phases[0];
+        let phaseLabel = 'READY';
+        let phaseColor = '#4fd1b5';
+        let countdownText = formatSec(state.inhale) + 's';
+        let ringProgress = 0;
+
+        if (state.completed) {
+          phaseLabel = 'COMPLETE';
+          phaseColor = '#4fd1b5';
+          countdownText = 'DONE';
+          ringProgress = 1;
+        } else if (state.listenMode === 'follow') {
+          phaseColor = state.followPhase === 'exhale' ? '#6aa8f8' : '#4fd1b5';
+          phaseLabel = !state.running
+            ? 'FOLLOW READY'
+            : (state.followPhase === 'idle' ? 'BREATHE IN' : state.followPhase.toUpperCase());
+          countdownText = state.estimatedBpm > 0 ? state.estimatedBpm.toFixed(1) + ' BPM' : (state.breathDetected ? 'FLOW' : 'WAIT');
+          ringProgress = state.smoothedLevel;
+        } else if (state.running || state.totalElapsed > 0) {
+          phaseLabel = currentPhase.label;
+          phaseColor = currentPhase.color;
+          const remaining = Math.max(0, currentPhase.duration - state.phaseElapsed);
+          countdownText = remaining.toFixed(1) + 's';
+          ringProgress = Math.min(1, state.phaseElapsed / Math.max(0.1, currentPhase.duration));
+        }
+
+        // Smooth target lung radius
+        let targetLung = 0.28;
+        if (state.listenMode === 'follow') {
+          targetLung = 0.22 + Math.min(0.75, state.smoothedLevel * 0.95);
+        } else if (state.running || state.totalElapsed > 0) {
+          if (currentPhase.id === 'inhale') {
+            const ease = 0.5 - Math.cos(ringProgress * Math.PI) / 2;
+            targetLung = state.doubleInhale ? (0.18 + ease * 0.62) : (0.18 + ease * 0.8);
+          } else if (currentPhase.id === 'inhale2') {
+            const ease = 0.5 - Math.cos(ringProgress * Math.PI) / 2;
+            targetLung = 0.8 + ease * 0.18;
+          } else if (currentPhase.id === 'holdIn') {
+            targetLung = 0.98 + Math.sin(nowMs * 0.004) * 0.015;
+          } else if (currentPhase.id === 'exhale') {
+            const ease = 0.5 - Math.cos(ringProgress * Math.PI) / 2;
+            targetLung = 0.98 - ease * 0.8;
+          } else if (currentPhase.id === 'holdOut') {
+            targetLung = 0.18 + Math.sin(nowMs * 0.004) * 0.01;
+          }
+        } else {
+          // Gentle idle breathing preview
+          targetLung = 0.34 + Math.sin(nowMs * 0.0018) * 0.05;
+        }
+
+        state.visualLung += (targetLung - state.visualLung) * 0.14;
+
+        const maxR = Math.min(w * 0.27, h * 0.36);
+        const minR = maxR * 0.42;
+        const r = minR + (maxR - minR) * state.visualLung;
+
+        // Outer reference ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, maxR, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // Phase progress arc on outer ring
+        if (state.listenMode === 'coach' && (state.running || state.totalElapsed > 0)) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, maxR, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ringProgress);
+          ctx.strokeStyle = phaseColor;
+          ctx.lineWidth = 3;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+        }
+
+        // Live mic airflow halo around the lung orb
+        if ((state.micActive || state.simBreathHeld) && state.smoothedLevel > 0.02) {
+          const haloR = r + 6 + state.smoothedLevel * 22;
+          ctx.beginPath();
+          ctx.arc(cx, cy, haloR, 0, Math.PI * 2);
+          ctx.strokeStyle = state.breathDetected
+            ? 'rgba(79, 209, 181, 0.55)'
+            : 'rgba(255, 255, 255, 0.14)';
+          ctx.lineWidth = state.breathDetected ? 2.5 : 1.2;
+          ctx.stroke();
+        }
+
+        // Soft glowing lung orb
+        const grad = ctx.createRadialGradient(cx, cy, r * 0.1, cx, cy, r);
+        grad.addColorStop(0, phaseColor + '44');
+        grad.addColorStop(0.75, phaseColor + '1f');
+        grad.addColorStop(1, phaseColor + '05');
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = grad;
+        ctx.fill();
+        ctx.strokeStyle = phaseColor;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Center text readout
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = phaseColor;
+        ctx.font = '700 12px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(phaseLabel, cx, cy - 13);
+
+        ctx.fillStyle = '#eef2f5';
+        ctx.font = '700 24px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillText(countdownText, cx, cy + 12);
+
+        // Bottom live acoustic waveform ribbon
+        const waveBaseY = h - 18;
+        const waveHeight = 26;
+        const hist = state.waveHistory;
+        const dx = (w - 28) / (hist.length - 1);
+
+        // Threshold reference line
+        const threshY = waveBaseY - state.threshold * waveHeight;
+        ctx.beginPath();
+        ctx.setLineDash([3, 4]);
+        ctx.moveTo(14, threshY);
+        ctx.lineTo(w - 14, threshY);
+        ctx.strokeStyle = 'rgba(245, 185, 97, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Waveform curve
+        ctx.beginPath();
+        for (let i = 0; i < hist.length; i++) {
+          const x = 14 + i * dx;
+          const y = waveBaseY - hist[i] * waveHeight;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = (state.micActive || state.simBreathHeld)
+          ? (state.breathDetected ? '#4fd1b5' : 'rgba(139, 149, 160, 0.55)')
+          : 'rgba(139, 149, 160, 0.2)';
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+      }
+
+      // ---------- Main Loop ----------
+      function tick(nowMs) {
+        sampleBreathInput(nowMs);
+
+        if (state.running) {
+          const dt = Math.min(0.1, Math.max(0, (nowMs - state.lastFrameTime) / 1000));
+          state.lastFrameTime = nowMs;
+          state.totalElapsed += dt;
+
+          if (state.listenMode === 'coach') {
+            const phases = getPhases();
+            const currentPhase = phases[state.phaseIndex] || phases[0];
+            state.phaseElapsed += dt;
+
+            // Track breath sync when mic or sim pad is active
+            if (state.micActive || state.simBreathHeld) {
+              state.syncSamples += 1;
+              const matches = currentPhase.airflowExpected ? state.breathDetected : !state.breathDetected;
+              if (matches) state.syncMatches += 1;
+            }
+
+            const progress = Math.min(1, state.phaseElapsed / Math.max(0.1, currentPhase.duration));
+            updateWindSwell(currentPhase.id, progress);
+
+            if (state.phaseElapsed >= currentPhase.duration) {
+              state.phaseElapsed = 0;
+              state.phaseIndex += 1;
+              if (state.phaseIndex >= phases.length) {
+                state.phaseIndex = 0;
+                state.cyclesDone += 1;
+                if (state.targetCycles > 0 && state.cyclesDone >= state.targetCycles) {
+                  finishSession();
+                } else {
+                  playPhaseChime(phases[0].id);
+                }
+              } else {
+                playPhaseChime(phases[state.phaseIndex].id);
+              }
+            }
+          }
+
+          updateStatsUI();
+        }
+
+        drawScope(nowMs);
+        rafId = requestAnimationFrame(tick);
+      }
+
+      // ---------- Event Wiring ----------
+      el.btnStartPause.addEventListener('click', startOrPause);
+      el.btnReset.addEventListener('click', function () { resetSession(false); });
+      el.btnMicToggle.addEventListener('click', toggleMic);
+      el.btnMicPanelToggle.addEventListener('click', toggleMic);
+      el.btnCalibrate.addEventListener('click', calibrateRoom);
+      el.statusDismiss.addEventListener('click', hideStatus);
+
+      // Hold-to-simulate breath pad (pointer + touch)
+      function setSimBreath(active) {
+        state.simBreathHeld = active;
+        el.btnSimBreath.classList.toggle('breathing', active);
+        el.btnSimBreath.textContent = active
+          ? 'Airflow simulated — release to pause breath'
+          : 'Hold here (or press B) to test breath sensor without mic';
+      }
+
+      el.btnSimBreath.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        setSimBreath(true);
+      });
+      window.addEventListener('pointerup', function () {
+        if (state.simBreathHeld) setSimBreath(false);
+      });
+      el.btnSimBreath.addEventListener('pointercancel', function () {
+        setSimBreath(false);
+      });
+
+      // Tabs
+      el.tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.dataset.tab;
+          el.tabBtns.forEach(function (b) {
+            const active = b.dataset.tab === target;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', String(active));
+          });
+          Object.keys(el.panels).forEach(function (k) {
+            el.panels[k].classList.toggle('active', k === target);
+          });
+        });
+      });
+
+      // Presets
+      el.presetCards.forEach(function (card) {
+        card.addEventListener('click', function () {
+          selectPreset(card.dataset.preset);
+        });
+      });
+
+      // Cycles slider
+      el.rngCycles.addEventListener('input', function () {
+        state.targetCycles = parseInt(el.rngCycles.value, 10) || 0;
+        updateCyclesLabel();
+      });
+
+      // Custom timing sliders
+      el.rngInhale.addEventListener('input', function () {
+        state.inhale = parseFloat(el.rngInhale.value);
+        el.valInhale.textContent = state.inhale.toFixed(1) + 's';
+        markCustomPreset();
+      });
+      el.rngHoldIn.addEventListener('input', function () {
+        state.holdIn = parseFloat(el.rngHoldIn.value);
+        el.valHoldIn.textContent = state.holdIn.toFixed(1) + 's';
+        markCustomPreset();
+      });
+      el.rngExhale.addEventListener('input', function () {
+        state.exhale = parseFloat(el.rngExhale.value);
+        el.valExhale.textContent = state.exhale.toFixed(1) + 's';
+        markCustomPreset();
+      });
+      el.rngHoldOut.addEventListener('input', function () {
+        state.holdOut = parseFloat(el.rngHoldOut.value);
+        el.valHoldOut.textContent = state.holdOut.toFixed(1) + 's';
+        markCustomPreset();
+      });
+      el.chkDoubleInhale.addEventListener('change', function () {
+        state.doubleInhale = el.chkDoubleInhale.checked;
+        markCustomPreset();
+      });
+
+      // Listener mode segmented control
+      el.segBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.listenMode = btn.dataset.listenMode;
+          el.segBtns.forEach(function (b) {
+            b.classList.toggle('active', b === btn);
+          });
+          updateHeaderLabel();
+          updateStatsUI();
+        });
+      });
+
+      // Mic threshold slider
+      el.rngThreshold.addEventListener('input', function () {
+        const pct = parseInt(el.rngThreshold.value, 10);
+        state.threshold = pct / 100;
+        el.valThreshold.textContent = pct + '%';
+        el.meterThreshold.style.left = pct + '%';
+      });
+
+      // Audio controls
+      el.chkChimes.addEventListener('change', function () {
+        state.chimesEnabled = el.chkChimes.checked;
+        updateMasterVolume();
+      });
+      el.chkSwell.addEventListener('change', function () {
+        state.swellEnabled = el.chkSwell.checked;
+        if (!state.swellEnabled) updateWindSwell('hold', 0);
+        updateMasterVolume();
+      });
+      el.rngVolume.addEventListener('input', function () {
+        const pct = parseInt(el.rngVolume.value, 10);
+        state.volume = pct / 100;
+        el.valVolume.textContent = pct + '%';
+        updateMasterVolume();
+      });
+
+      el.btnClearLog.addEventListener('click', function () {
+        state.sessions = [];
+        try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
+        renderLog();
+      });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', function (e) {
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          startOrPause();
+        } else if (e.key === 'm' || e.key === 'M') {
+          state.muted = !state.muted;
+          updateMasterVolume();
+          showStatus(state.muted ? 'Audio muted.' : 'Audio unmuted.', true);
+        } else if (e.key === 'r' || e.key === 'R') {
+          resetSession(false);
+        } else if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
+          setSimBreath(true);
+        }
+      });
+
+      window.addEventListener('keyup', function (e) {
+        if (e.key === 'b' || e.key === 'B') {
+          setSimBreath(false);
+        }
+      });
+
+      window.addEventListener('resize', resizeCanvas);
+
+      // ---------- Init ----------
+      loadSessions();
+      updateTimingSlidersUI();
+      updateMicUI();
+      updateTransportUI();
+      updateMasterVolume();
+      resizeCanvas();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(tick);
+    })();
+  </script>
+</body>
+</html>

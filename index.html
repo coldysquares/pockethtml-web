@@ -107,7 +107,7 @@
       return a;
     }
     function hrefOf(t) { return t.kind === 'hosted' ? 'tools/' + t.path : t.url; }
-    function offline(t) { return t.kind === 'hosted' || t.offline === true; }
+    function offline(t) { return t.offline === false ? false : (t.kind === 'hosted' || t.offline === true); }
     function size(b) { return b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB'; }
     function when(ms) { return new Date(ms).toLocaleDateString([], { month: 'short', day: 'numeric' }); }
     function monogram(text) {
@@ -221,7 +221,16 @@
 
       // Home opens to the tools that were tested and work. Everything else sits behind one button.
       const homeTools = q ? [] : tools.filter(t => t.home).sort((a, b) => a.home - b.home);
-      if (homeTools.length) section('YOUR TOOLS', homeTools.map(toolItem));
+      // Pocket Tools sit in folders (Audio & video, Image, Docs...). Anything on Home without a folder lands in POCKET TOOLS.
+      const folders = registry.folders && registry.folders.length ? registry.folders : [];
+      const inFolder = new Set();
+      folders.forEach(([key, title]) => {
+        const items = homeTools.filter(t => t.folder === key);
+        items.forEach(t => inFolder.add(t.id));
+        if (items.length) section(title, items.map(toolItem));
+      });
+      const loose = homeTools.filter(t => !inFolder.has(t.id));
+      if (loose.length) section('POCKET TOOLS', loose.map(toolItem));
 
       // Files: the newest few on Home, the rest one tap away.
       const FILES_ON_HOME = 3;

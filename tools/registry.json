@@ -1,12 +1,30 @@
 {
   "schema_version": 1,
-  "updated": "2026-11-28",
+  "updated": "2026-12-02",
   "statuses": [
     "live",
     "building",
     "idea"
   ],
   "tools": [
+    {
+      "id": "pocket-studio",
+      "name": "Pocket Studio",
+      "description": "Your own unlocked Pocket Studio: record, master (5 presets), shrink or pull audio from video, transcribe, songbook. Opens after your Vercel login. The public $25 version is pocket-studio-seven.vercel.app.",
+      "kind": "app",
+      "url": "https://pocket-studio-git-dev-nickberghane-8228s-projects.vercel.app/app/",
+      "version": "dev",
+      "status": "live",
+      "tags": [
+        "audio"
+      ],
+      "added": "2026-12-02",
+      "updated": "2026-12-02",
+      "icon": "🎛",
+      "offline": true,
+      "home": 1,
+      "folder": "audio"
+    },
     {
       "id": "wav-to-mp3",
       "name": "WAV → MP3",
@@ -21,7 +39,8 @@
       "added": "2026-11-01",
       "updated": "2026-11-01",
       "icon": "🎚",
-      "home": 4
+      "home": 2,
+      "folder": "audio"
     },
     {
       "id": "last-call",
@@ -36,7 +55,9 @@
       ],
       "added": "2026-11-03",
       "updated": "2026-11-03",
-      "icon": "🍺"
+      "icon": "🍺",
+      "home": 13,
+      "folder": "play"
     },
     {
       "id": "night-cruiser",
@@ -52,7 +73,8 @@
       "added": "2026-11-07",
       "updated": "2026-11-07",
       "icon": "🌃",
-      "home": 6
+      "home": 4,
+      "folder": "audio"
     },
     {
       "id": "tape-deck",
@@ -68,7 +90,8 @@
       "added": "2026-11-07",
       "updated": "2026-11-07",
       "icon": "📼",
-      "home": 5
+      "home": 3,
+      "folder": "audio"
     },
     {
       "id": "pocketcolor",
@@ -84,7 +107,78 @@
       "added": "2026-11-19",
       "updated": "2026-11-19",
       "icon": "🎨",
-      "home": 9
+      "home": 7,
+      "folder": "image"
+    },
+    {
+      "id": "quick-ocr",
+      "name": "Quick OCR",
+      "description": "Pull the text out of a photo or screenshot, with a black-and-white boost for notebook paper. The reading engine downloads on first use.",
+      "kind": "hosted",
+      "path": "quick-ocr/",
+      "version": "1.0.0",
+      "status": "live",
+      "tags": [
+        "image"
+      ],
+      "added": "2026-12-03",
+      "updated": "2026-12-03",
+      "home": 8,
+      "folder": "image",
+      "icon": "🔎",
+      "offline": false
+    },
+    {
+      "id": "pocketcalm",
+      "name": "PocketCalm",
+      "description": "Shame-free money and cash tracker. Your numbers stay on this phone.",
+      "kind": "hosted",
+      "path": "pocketcalm/",
+      "version": "1.0.0",
+      "status": "live",
+      "tags": [
+        "life"
+      ],
+      "added": "2026-12-03",
+      "updated": "2026-12-03",
+      "home": 11,
+      "folder": "life",
+      "icon": "💵",
+      "offline": false
+    },
+    {
+      "id": "pocketbreath",
+      "name": "PocketBreath",
+      "description": "Deep breathing instrument. Works offline.",
+      "kind": "hosted",
+      "path": "pocketbreath/",
+      "version": "1.0.0",
+      "status": "live",
+      "tags": [
+        "life"
+      ],
+      "added": "2026-12-03",
+      "updated": "2026-12-03",
+      "home": 12,
+      "folder": "life",
+      "icon": "🫁"
+    },
+    {
+      "id": "signal-drift",
+      "name": "Signal Drift",
+      "description": "Arcade game: collect the mint signals, dodge the red interference. Works offline.",
+      "kind": "hosted",
+      "path": "signal-drift/",
+      "version": "1.0.0",
+      "status": "live",
+      "tags": [
+        "toys"
+      ],
+      "added": "2026-12-03",
+      "updated": "2026-12-03",
+      "home": 14,
+      "folder": "play",
+      "icon": "🛸"
     },
     {
       "id": "pockethtml",
@@ -99,7 +193,8 @@
       ],
       "repo": "https://github.com/coldysquares/pockethtml-web",
       "offline": true,
-      "home": 1
+      "home": 9,
+      "folder": "docs"
     },
     {
       "id": "pocketpdf",
@@ -113,13 +208,14 @@
         "workbench"
       ],
       "offline": true,
-      "home": 2
+      "home": 10,
+      "folder": "docs"
     },
     {
       "id": "pocket-mp3",
       "name": "PocketMP3",
       "icon": "🎙",
-      "description": "Local-first audio: transcribe speech on the phone with Whisper, pull audio out of video. Transcription hang fixed Nov 28, 2026.",
+      "description": "Older version. Everything it did now lives in Pocket Studio, which also masters. Local-first audio: transcribe speech on the phone with Whisper, pull audio out of video. Transcription hang fixed Nov 28, 2026.",
       "kind": "app",
       "url": "https://pocket-mp3.vercel.app/",
       "status": "live",
@@ -127,8 +223,7 @@
         "audio"
       ],
       "repo": "https://github.com/coldysquares/pocket-mp3",
-      "offline": true,
-      "home": 3
+      "offline": true
     },
     {
       "id": "pitchback",
@@ -143,7 +238,8 @@
       ],
       "repo": "https://github.com/coldysquares/pitchback-app",
       "offline": true,
-      "home": 7
+      "home": 5,
+      "folder": "audio"
     },
     {
       "id": "tabbycat",
@@ -157,7 +253,8 @@
         "music"
       ],
       "repo": "https://github.com/coldysquares/tabbycat",
-      "home": 8
+      "home": 6,
+      "folder": "music"
     },
     {
       "id": "local-songbook",
@@ -413,8 +510,38 @@
       "SYSTEMS"
     ],
     [
+      "life",
+      "LIFE"
+    ],
+    [
       "toys",
       "TOYS"
+    ]
+  ],
+  "folders": [
+    [
+      "audio",
+      "AUDIO & VIDEO"
+    ],
+    [
+      "music",
+      "MUSIC"
+    ],
+    [
+      "image",
+      "IMAGE"
+    ],
+    [
+      "docs",
+      "DOCS"
+    ],
+    [
+      "life",
+      "LIFE"
+    ],
+    [
+      "play",
+      "PLAY"
     ]
   ]
 }
