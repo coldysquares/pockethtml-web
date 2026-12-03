@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-02",
+  "updated": "2026-12-03",
   "statuses": [
     "live",
     "building",
@@ -8,22 +8,22 @@
   ],
   "tools": [
     {
-      "id": "pocket-studio",
+      "id": "studio",
       "name": "Pocket Studio",
-      "description": "Your own unlocked Pocket Studio: record, master (5 presets), shrink or pull audio from video, transcribe, songbook. Opens after your Vercel login. The public $25 version is pocket-studio-seven.vercel.app.",
-      "kind": "app",
-      "url": "https://pocket-studio-git-dev-nickberghane-8228s-projects.vercel.app/app/",
-      "version": "dev",
+      "description": "Your own Pocket Studio, no login: shrink video, pull audio out of video, master for SoundCloud (5 presets), transcribe songs. Everything stays on this phone.",
+      "kind": "hosted",
+      "path": "studio/",
+      "version": "1.0.0",
       "status": "live",
       "tags": [
         "audio"
       ],
-      "added": "2026-12-02",
-      "updated": "2026-12-02",
+      "added": "2026-12-03",
+      "updated": "2026-12-03",
       "icon": "🎛",
-      "offline": true,
       "home": 1,
-      "folder": "audio"
+      "folder": "audio",
+      "offline": false
     },
     {
       "id": "wav-to-mp3",
