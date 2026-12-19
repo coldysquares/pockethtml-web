@@ -342,6 +342,14 @@ const ARP_PATS = [[0,1,2],[0,2,1,3],[0,1,2,1,3],[0,2,4,1],[2,1,0,3,4]];
 // Default swing when a station doesn't set its own (a little push-pull makes the grid feel played)
 const SWING = { synth:.05, golden:.1, cyber:.03, energy:0, punk:0, space:0 };
 // Parts drop out and come back on their own cycles (in bars). The cycles don't share a length, so the mix keeps changing.
+// Phrase-ending fills: a different one each phrase, all on the last half bar
+const FILLS = [
+  (T, b, s) => { if (b===14) { snare(T,.5); snare(T+60/s.bpm/8,.6); } },
+  (T, b, s) => { if (b===12) snare(T,.35); if (b===13) snare(T,.45); if (b===14) snare(T,.55); if (b===15) snare(T,.7); },
+  (T, b, s) => { if (b===14) kick(T,.8); if (b===15) snare(T,.7); },
+  (T, b, s) => { if (b===13 || b===15) snare(T,.5, true); if (b===14) hat(T,.6,true); },
+  (T, b, s) => {}
+];
 const LAYER_CYC = { lead:6, arp:5, counter:7, hats:9, pad:11 }, LAYER_P = { lead:.3, arp:.45, counter:.5, hats:.3, pad:.35 };
 // One roll per phrase: usually nothing changes, otherwise exactly one thing does
 function rollPhrase(sec){
@@ -757,7 +765,8 @@ function stepAt(t){
   if (!S.cur || S.cur.id !== STATIONS[S.i].id) rollStation();
   const s = st(), step = S.step, b16 = step % 16, bar = Math.floor(step/16), barInPhrase = bar % 8, prof = P();
   if (s.target && b16 === 0 && s.bpm !== s.target) { s.bpm += Math.sign(s.target - s.bpm); $('bpm').textContent = s.bpm; }
-  if (b16 === 0 && barInPhrase === 0 && bar) { S.sec = nextSection(S.sec); rollPhrase(S.sec); }
+  if (b16 === 0 && barInPhrase === 7) S.nextSec = nextSection(S.sec || 'INTRO');
+  if (b16 === 0 && barInPhrase === 0 && bar) { S.sec = S.nextSec || nextSection(S.sec); S.nextSec = null; rollPhrase(S.sec); S.fill = pickOne(FILLS); S.lift = Math.random() < .5; S.ghost = Math.random() < .6; }
   const sec = S.energy < .2 ? 'DRIFT' : (S.sec || 'INTRO');
   if ((b16 === 0 && barInPhrase === 0) || !S.motif) { S.section = sec; S.motif = S.motifs[sec] ? mutate(S.motifs[sec]) : (S.motifs[sec] = newMotif(s)); $('section').textContent = sec; }
   if (b16===0 && barInPhrase===4) S.motif = mutate(S.motif);
@@ -769,14 +778,19 @@ function stepAt(t){
   const fresh = barInPhrase===0 || plan[(bar-1+plan.length) % plan.length] !== chordDeg;
   let span = 1; while (span < 4 && plan[(bar+span) % plan.length] === chordDeg) span++;
   const breath = S.breath && barInPhrase===7 && b16 < 12;
+  const into = barInPhrase===7 ? S.nextSec : null;                      // where the music goes next
+  const ph = (step % 64) / 64, swell = .86 + .2*Math.sin(Math.PI*Math.min(1, ph*1.25));   // each 4-bar phrase swells and settles
   const full = sec==='CRUISE' || sec==='PEAK', peak = sec==='PEAK', drift = sec==='DRIFT' || sec==='INTRO';
   // Harmony
   if (b16===0) {
     const raw = chordSet(s, chordDeg).map(d => hzOf(s, d, 2)), tones = fresh ? vlead(raw) : (S.lastVoice || voicing(raw, 185));
     if (((s.pad && L.pad) || drift) && fresh) pad(tones, t, barDur*span*(s.pad?1.02:1));
+    else if (s.pad && !L.pad && fresh && !rock) stab(tones, t+human(), .42);   // pad resting: a soft chord keeps the harmony there
     if (!rock && (!s.pad || peak)) { if (s.drums==='lofi' || s.power) stab(s.power ? raw.slice(0,2) : tones, t+human(), .8); }
     N.tone.frequency.setTargetAtTime(drift ? 2600 : peak ? 16000 : 9000, t, 1.5);
   }
+  if (b16===0 && into==='PEAK' && sec!=='PEAK') { N.tone.frequency.cancelScheduledValues(t); N.tone.frequency.setValueAtTime(1800, t); N.tone.frequency.linearRampToValueAtTime(16000, t + barDur*.98); }
+  if (b16===0 && into==='DRIFT') N.tone.frequency.setTargetAtTime(2200, t, barDur/2.5);
   if (rock) rockStep(t, s, step, b16, bar, sec, chordDeg);
   if (full && b16===0 && barInPhrase===0) { if (s.id==='punk' || s.id==='energy') cymbal(t, 1); else if (s.id==='synth') smp('linn', 'crash1', t, .3, N.drums); }
   if (!rock && s.power && full && b16%4===0 && b16) stab(chordTones(s, chordDeg, 2).map(d=>hzOf(s,d,1)), t+human(), .7);
@@ -798,8 +812,12 @@ function stepAt(t){
       else if (s.drums==='soft') { if (b16%4===2) hat(T, .4); }
       else if (b16%2===0) hat(T, b16%4===2 ? .9 : .55);
       if (peak && b16===15) snare(T, .45, true);
-      if (b16===14 && barInPhrase===7) { snare(T,.5); snare(T+60/s.bpm/8,.6); }
     }
+    // Ghost notes, open-hat lifts, a build into peaks and a different fill each phrase (these ignore the hat-density setting)
+    if (S.ghost && full && !breath && (s.drums==='lofi' || s.drums==='synth' || s.drums==='four') && (b16===7 || b16===15) && Math.random() < .35) snare(T, .16, true);   // ghost notes
+    if ((s.drums==='four' || s.drums==='synth') && full && b16===14 && barInPhrase%2===1 && Math.random() < .3) hat(T, .5, true);                     // open hat lift
+    if (into==='PEAK' && !breath && b16>=8 && b16%2===1) hat(T, .25 + (b16-8)*.06);                                                                           // hats build into a peak
+    if (barInPhrase===7 && (full || sec==='INTRO')) (S.fill || FILLS[0])(T, b16, s);
   }
   if (s.crackle) crackle(t);
   // Bass
@@ -834,7 +852,8 @@ function stepAt(t){
     let deg = mn; if (b16%4===0) { const ct = chordTones(s, chordDeg, 3).map(x=>x%s.scale.length); const dm=((deg%s.scale.length)+s.scale.length)%s.scale.length; if (!ct.includes(dm)) deg += 1; }
     const st16 = 60/s.bpm/4, held = Math.min(mo.dur, 8)*st16*.92;
     const len = s.lead==='bell' ? Math.max(1.6, held) : s.lead==='keys' ? Math.max(.3, Math.min(held, 1.2)) : s.lead==='warm' ? Math.max(.3, held) : s.lead==='fuzz' ? .13 : Math.max(st16*1.2, held);
-    LEADS[s.lead](hzOf(s, deg, s.lead==='bell'?3:2), t+human()+sw, len, vel()*(peak?1:.85)*(mo.dur>=6?1.05:1), rnd(-.25,.25));
+    const oct = (s.lead==='bell' ? 3 : 2) + (peak && S.lift && barInPhrase>=4 && s.lead!=='bell' && s.lead!=='fuzz' ? 1 : 0);
+    LEADS[s.lead](hzOf(s, deg, oct), t+human()+sw, len, vel()*(peak?1:.85)*(mo.dur>=6?1.06:1)*swell, rnd(-.25,.25));
   }
   S.step++;
 }
