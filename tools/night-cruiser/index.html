@@ -311,13 +311,47 @@ function rollStation(){
   S.tr = pickOne([-2,-1,0,0,2,3,5].filter(x => inRange(b, x)));
   const bpm = Math.round(b.bpm*(1+rnd(-.05,.05)));
   S.cur = Object.assign({}, b, { root: b.root*Math.pow(2,S.tr/12), bpm, target: bpm, prog, progB, kick: pickOne(KICKS[b.drums] || [[0,8]]) });
-  S.motifs = {}; S.sec = 'INTRO';
+  S.cur.plan = harmPlan(prog); S.cur.planB = progB === prog ? S.cur.plan : harmPlan(progB);
+  S.cur.ext = pickOne(COLORS[b.id] || ['triad']); S.cur.arpPat = pickOne(ARP_PATS);
+  S.motifs = {}; S.sec = 'INTRO'; S.lastVoice = null; S.arpI = 0; S.pedal = false; S.walk = Math.random() < .5; S.breath = false;
+  S.lay = { lead:true, arp:true, counter:Math.random()<.6, hats:true, pad:true };
 }
+// How long each chord lasts, in bars. Chords that hold for two bars, and cycles of 5 or 6 bars,
+// keep the harmony from lining up with the 8-bar phrases the same way every time.
+const HARM_RHYTHMS = [[1,1,1,1],[1,1,1,1],[2,2,2,2],[2,1,1],[1,1,2],[2,1,1,2],[2,2,1,1],[1,1,1,1,2,2]];
+function harmPlan(prog){ const hr = pickOne(HARM_RHYTHMS), bars = []; prog.forEach((d,k) => { for (let j=0;j<hr[k%hr.length];j++) bars.push(d); }); return bars; }
+// Chord colour per station: plain triads, sevenths, added ninths or suspended chords
+const COLORS = { synth:['triad','add9','7'], lofi:['7','7','add9'], cyber:['triad','sus'], golden:['add9','7','triad'], space:['add9','sus','triad'], energy:['triad','add9'], punk:['triad'] };
+function chordSet(s, deg){
+  const c = S.recolor || s.ext || (s.seventh ? '7' : 'triad');
+  if (c === '7') return [deg, deg+2, deg+4, deg+6];
+  if (c === 'add9') return [deg, deg+2, deg+4, deg+8];
+  if (c === 'sus') return [deg, deg+1, deg+4];
+  return [deg, deg+2, deg+4];
+}
+// Voice leading: each chord tone moves to the octave nearest the last chord, so chords glide instead of jumping
+function vlead(freqs){
+  const prev = S.lastVoice; let v;
+  if (!prev) v = voicing(freqs, 185);
+  else v = freqs.map(f => { let best = voicing([f],185)[0], bd = 1e9; for (let k=-3;k<=3;k++){ const g=f*Math.pow(2,k); if (g<140||g>640) continue; const dd=Math.min(...prev.map(q=>Math.abs(Math.log2(g/q)))); if (dd<bd){ bd=dd; best=g; } } return best; });
+  v.sort((a,b)=>a-b); for (let i=1;i<v.length;i++) if (12*Math.log2(v[i]/v[i-1]) < 1.5) v[i] *= 2; v.sort((a,b)=>a-b);
+  S.lastVoice = v; return v;
+}
+// Arpeggio orders of 3, 4 or 5 notes: they cycle against the bar, so the pattern lands differently each time round
+const ARP_PATS = [[0,1,2],[0,2,1,3],[0,1,2,1,3],[0,2,4,1],[2,1,0,3,4]];
+// Default swing when a station doesn't set its own (a little push-pull makes the grid feel played)
+const SWING = { synth:.05, golden:.1, cyber:.03, energy:0, punk:0, space:0 };
+// Parts drop out and come back on their own cycles (in bars). The cycles don't share a length, so the mix keeps changing.
+const LAYER_CYC = { lead:6, arp:5, counter:7, hats:9, pad:11 }, LAYER_P = { lead:.3, arp:.45, counter:.5, hats:.3, pad:.35 };
 // One roll per phrase: usually nothing changes, otherwise exactly one thing does
 function rollPhrase(sec){
   const s = S.cur, b = STATIONS[S.i]; if (!s) return; const r = Math.random(), bank = b.scale.length === 5 ? PROGS5 : PROGS7;
+  S.pedal = (sec === 'CRUISE' || sec === 'DRIFT') && Math.random() < .18;   // bass holds one note while the chords move over it
+  S.walk = Math.random() < .55;                                             // bass walks into the next chord
+  S.breath = sec !== 'DRIFT' && Math.random() < .22;                         // drums drop out for most of the phrase's last bar
+  S.recolor = Math.random() < .2 ? pickOne(['7','add9','sus']) : null;      // this phrase's chords get a different colour
   if (r < .55) return;
-  if (r < .75) { if (sec === 'PEAK') s.progB = pickOne(bank); else s.prog = pickOne(bank); delete S.motifs[sec]; }   // new chords, new tune for that part
+  if (r < .75) { if (sec === 'PEAK') { s.progB = pickOne(bank); s.planB = harmPlan(s.progB); } else { s.prog = pickOne(bank); s.plan = harmPlan(s.prog); } delete S.motifs[sec]; }   // new chords, new tune for that part
   else if (r < .85) s.kick = pickOne(KICKS[b.drums] || [[0,8]]);                                                  // new kick pattern
   else if (r < .93) s.target = Math.round(b.bpm*(1+rnd(-.06,.06)));                                              // tempo starts drifting, one BPM per bar
   else { const o = [-5,-2,2,5].map(x => S.tr + x).filter(x => Math.abs(x) <= 6 && inRange(b, x)); if (o.length) { S.tr = pickOne(o); s.root = b.root*Math.pow(2,S.tr/12); } }   // key change
@@ -673,22 +707,51 @@ function rockStep(t, s, step, b16, bar, sec, chordDeg){
   // Bass guitar follows the root in eighths
   if (has('bass') && (full ? b16%2===0 : b16===0)) { let bm = root-12; while (bm > 39) bm -= 12; const g = smpNote('bass', bm, t, (b16%8===0?.95:.8), null, 'f'+(1+(b16>>1)%2), full ? e8*.9 : 60/s.bpm*4, .08); if (g) out(g,0,0,0); }
   // Lead guitar sings the melody on choruses
-  if (peak) { const mn = S.motif[step % 32]; if (mn !== null && b16%2===0) smpNote('guitar', Math.round(hz2midi(hzOf(s, mn, 2))), t, .55, R.C.inp, 'r1', e8*1.8, .1); }
+  if (peak) { const mo = S.motif[step % 64]; if (mo && b16%2===0) smpNote('guitar', Math.round(hz2midi(hzOf(s, mo.d, 2))), t, .55, R.C.inp, 'r1', Math.min(mo.dur,6)*e8*.9, .1); }
 }
 
 /* ================= COMPOSER ================= */
 function chordTones(s, deg, n){ const out=[]; for (let k=0;k<n;k++) out.push(deg + k*2); return out; }
+const clampD = d => Math.max(0, Math.min(11, d));
+// A 4-bar phrase: a 2-bar call, then an answer that echoes it and comes home on a long note.
+// The contour climbs to a high point and falls; leaps are followed by a step back the other way.
 function newMotif(s){
-  // 2-bar rhythm on 16ths with scale-degree contour; strong beats land on chord tones.
-  const rhythm = []; const density = s.lead==='bell' ? .18 : s.lead==='keys' ? .32 : .45 + S.energy*.25;
-  for (let i=0;i<32;i++) rhythm.push(i%4===0 ? Math.random()<density+.25 : Math.random()<density*(i%2?.45:.8));
-  let d = pickOne([2,4,7]), notes = [];
-  for (let i=0;i<32;i++) { if (!rhythm[i]) { notes.push(null); continue; } d += pickOne([-2,-1,-1,0,1,1,2,3]); d = Math.max(0, Math.min(11, d)); notes.push(d); }
-  return notes;
+  const dens = s.lead==='bell' ? .22 : s.lead==='keys' ? .36 : .40 + S.energy*.25;
+  const cell = []; for (let i=0;i<16;i++){ const w = i%4===0 ? .9 : i%2===0 ? .55 : .2; cell.push(Math.random() < Math.min(.95, w*dens*1.7)); }
+  if (!cell.some(Boolean)) cell[0] = true;
+  const cell2 = cell.map((x,i) => i >= 10 ? (i===12 && Math.random()<.5) : x);    // bar 2 breathes at the end
+  const notes = new Array(64).fill(null);
+  let d = pickOne([2,4,4,7]), top = 26, leap = 0;
+  const walk = (i) => {
+    if (leap) { d = clampD(d - Math.sign(leap)); leap = 0; return d; }
+    const dir = i < top ? 1 : -1, r = Math.random();
+    if (r < .12) { leap = dir * pickOne([3,4]); d = clampD(d + leap); }
+    else if (r < .28) d = clampD(d - dir);
+    else d = clampD(d + dir * pickOne([0,1,1,1,2]));
+    return d;
+  };
+  for (let i=0;i<16;i++) if (cell[i]) notes[i] = walk(i);
+  for (let i=0;i<16;i++) if (cell2[i]) notes[16+i] = walk(16+i);
+  let last = 31; while (last > 16 && notes[last] === null) last--; if (notes[last] !== null) notes[last] = pickOne([1,4,4,6]);   // the call ends open, like a question
+  const shift = pickOne([0,0,-1,1,2]);
+  for (let i=0;i<16;i++) if (notes[i] !== null) notes[32+i] = clampD(notes[i] + shift);         // the answer starts like the call
+  notes[48] = pickOne([0,2,7]);                                                                   // and lands home
+  d = notes[48]; leap = 0; top = 0; for (let i=49;i<54;i++) if (cell[i-48] && Math.random()<.5) notes[i] = walk(i);
+  return withDur(notes.map(x => x === null ? null : { d:x, dur:1 }));
 }
+// Each note lasts until the next one (capped), so phrase endings ring out
+function withDur(m){ let prev = -1; for (let i=0;i<64;i++) if (m[i]) { if (prev>=0) m[prev].dur = Math.min(8, i-prev); prev = i; } if (prev>=0) m[prev].dur = Math.min(12, 64-prev); return m; }
+// Develop the tune the way a player would: often repeat it as is, otherwise change one thing
 function mutate(m){
-  // MELODIC VARIATION slider, shaped by the listening profile; long drive keeps phrases steadier
-  const v = S.variation * (.6 + .8*P().variation) * (S.longDrive ? .5 : 1); return m.map(n => n===null ? (Math.random()<v*.08 ? pickOne([2,4,7]) : null) : (Math.random()<v*.3 ? Math.max(0,Math.min(11,n+pickOne([-2,-1,1,2]))) : n));
+  const v = S.variation * (.6 + .8*P().variation) * (S.longDrive ? .5 : 1);
+  if (Math.random() > .3 + v*.55) return m;
+  const o = m.map(n => n && { d:n.d, dur:n.dur }), r = Math.random();
+  if (r < .3) { const sh = pickOne([-2,-1,1,2]); for (let i=32;i<48;i++) if (o[i]) o[i].d = clampD(o[i].d + sh); }        // answer moves up or down a step
+  else if (r < .5) { const piv = (o.find(Boolean)||{d:4}).d; for (let i=16;i<30;i++) if (o[i]) o[i].d = clampD(2*piv - o[i].d); }   // bar 2 turned upside down
+  else if (r < .72) { for (let i=0;i<46;i++) if (o[i] && !o[i+1] && !o[i+2] && o[i+3]===null && Math.random()<.5) { const nx = o.slice(i+3).find(Boolean); if (nx) o[i+2] = { d:clampD(Math.round((o[i].d+nx.d)/2)), dur:1 }; } }  // passing notes
+  else if (r < .88) { const idx = o.map((n,i)=>n&&i!==48&&i%4!==0?i:-1).filter(i=>i>=0); if (idx.length>3) o[pickOne(idx)] = null; }      // leave a gap
+  else { for (let i=0;i<64;i++) if (o[i] && i!==48 && Math.random()<.25) o[i].d = clampD(o[i].d + pickOne([-1,1])); }                   // small slips
+  return withDur(o);
 }
 function stepAt(t){
   if (!S.cur || S.cur.id !== STATIONS[S.i].id) rollStation();
@@ -697,14 +760,20 @@ function stepAt(t){
   if (b16 === 0 && barInPhrase === 0 && bar) { S.sec = nextSection(S.sec); rollPhrase(S.sec); }
   const sec = S.energy < .2 ? 'DRIFT' : (S.sec || 'INTRO');
   if ((b16 === 0 && barInPhrase === 0) || !S.motif) { S.section = sec; S.motif = S.motifs[sec] ? mutate(S.motifs[sec]) : (S.motifs[sec] = newMotif(s)); $('section').textContent = sec; }
-  if (b16===0 && barInPhrase%2===0 && barInPhrase) S.motif = mutate(S.motif);
-  const pr = sec==='PEAK' && s.progB ? s.progB : s.prog, chordDeg = pr[bar % pr.length], barDur = 60/s.bpm*4;
-  const human = () => rnd(-.004,.004), vel = () => rnd(.82,1), rock = s.id==='punk' && has('guitar') && has('rock');
+  if (b16===0 && barInPhrase===4) S.motif = mutate(S.motif);
+  const plan = (sec==='PEAK' && s.planB) ? s.planB : (s.plan || s.prog), chordDeg = plan[bar % plan.length], nextDeg = plan[(bar+1) % plan.length], barDur = 60/s.bpm*4;
+  const human = () => rnd(-.004,.004), accent = [1,.7,.84,.72][b16%4], vel = () => accent*rnd(.88,1.04), rock = s.id==='punk' && has('guitar') && has('rock');
+  // Parts drop out and come back on their own cycles; the lead always plays on peaks
+  if (b16===0 && bar && S.lay) { const k2 = S.longDrive ? .4 : (.5 + prof.variation); for (const k in LAYER_CYC) if (bar % LAYER_CYC[k] === 0 && Math.random() < LAYER_P[k]*k2) S.lay[k] = !S.lay[k]; }
+  const L = S.lay || { lead:true, arp:true, counter:true, hats:true, pad:true }; if (sec==='PEAK') L.lead = true;
+  const fresh = barInPhrase===0 || plan[(bar-1+plan.length) % plan.length] !== chordDeg;
+  let span = 1; while (span < 4 && plan[(bar+span) % plan.length] === chordDeg) span++;
+  const breath = S.breath && barInPhrase===7 && b16 < 12;
   const full = sec==='CRUISE' || sec==='PEAK', peak = sec==='PEAK', drift = sec==='DRIFT' || sec==='INTRO';
   // Harmony
   if (b16===0) {
-    const raw = chordTones(s, chordDeg, s.seventh ? 4 : 3).map(d => hzOf(s, d, 2)), tones = voicing(raw, 185);
-    if (s.pad || drift) pad(tones, t, barDur*(s.pad?1.02:1));
+    const raw = chordSet(s, chordDeg).map(d => hzOf(s, d, 2)), tones = fresh ? vlead(raw) : (S.lastVoice || voicing(raw, 185));
+    if (((s.pad && L.pad) || drift) && fresh) pad(tones, t, barDur*span*(s.pad?1.02:1));
     if (!rock && (!s.pad || peak)) { if (s.drums==='lofi' || s.power) stab(s.power ? raw.slice(0,2) : tones, t+human(), .8); }
     N.tone.frequency.setTargetAtTime(drift ? 2600 : peak ? 16000 : 9000, t, 1.5);
   }
@@ -713,16 +782,16 @@ function stepAt(t){
   if (!rock && s.power && full && b16%4===0 && b16) stab(chordTones(s, chordDeg, 2).map(d=>hzOf(s,d,1)), t+human(), .7);
   if (s.drums==='lofi' && b16===10 && Math.random()<.5) stab(voicing(chordTones(s, chordDeg, 3).map(d=>hzOf(s,d,2)), 220), t, .5);
   // Drums
-  const sw = s.swing && step%2 ? s.swing*(60/s.bpm/4) : 0, T = t + sw;
+  const swAmt = s.swing !== undefined ? s.swing : (SWING[s.id] || 0), sw = swAmt && step%2 ? swAmt*(60/s.bpm/4) : 0, T = t + sw;
   if (s.drums !== 'none' && !(drift && sec==='DRIFT')) {
     const k = s.kick || { synth:[0,8], lofi:[0,7,10], four:[0,4,8,12], punk:[0,6,8,14], soft:[0,8] }[s.drums] || [];
     const sn = { synth:[4,12], lofi:[4,12], four:[4,12], punk:[4,12], soft:[4,12] }[s.drums] || [];
     const soft = s.drums==='lofi' || s.drums==='soft';
-    if (k.includes(b16) && (full || b16===0)) kick(T, vel()*(s.drums==='soft'?.7:1));
-    if (sn.includes(b16) && full) { s.clap ? (clap(T, vel()), snare(T,.5)) : snare(T, vel(), soft); }
+    if (k.includes(b16) && (full || b16===0) && !breath) kick(T, rnd(.88,1)*(s.drums==='soft'?.7:1));
+    if (sn.includes(b16) && full && !breath) { s.clap ? (clap(T, rnd(.85,1)), snare(T,.5)) : snare(T, rnd(.85,1), soft); }
     // Listening profile density: fewer in-between hats on CITY, all of them on PARKED
     const dense = b16%4===0 || Math.random() < prof.density;
-    if ((full || sec==='INTRO') && dense) {
+    if ((full || sec==='INTRO') && dense && L.hats && !breath) {
       if (s.drums==='four') { if (b16%4===2) hat(T, vel(), true); else if (b16%2===0 && S.energy>.4) hat(T, .6); }
       else if (s.drums==='punk') { if (b16%2===0) hat(T, vel()); }
       else if (s.drums==='lofi') { if (b16%2===0 && Math.random()<.85) hat(T, b16%4===0 ? .8 : .5); }
@@ -734,8 +803,10 @@ function stepAt(t){
   }
   if (s.crackle) crackle(t);
   // Bass
-  const bDeg = chordDeg, bf = hzOf(s, bDeg, 0);
-  if (!rock && (!drift || s.bassStyle==='drone')) {
+  // Bass: holds a pedal note some phrases, and walks into the next chord on the last beat
+  const approach = S.walk && b16 >= 12 && nextDeg !== chordDeg && s.bassStyle !== 'drone' && s.bassStyle !== 'acid';
+  const bDeg = approach ? nextDeg + (nextDeg > chordDeg ? -1 : 1) : (S.pedal ? plan[0] : chordDeg), bf = hzOf(s, bDeg, 0);
+  if (!rock && !breath && (!drift || s.bassStyle==='drone')) {
     const st16 = 60/s.bpm/4;
     if (s.bassStyle==='pulse' && b16%2===0) bass(bf*(b16%8===6?1.5:1), t, st16*1.6, b16%4===0?1:.7, 'pulse');
     else if (s.bassStyle==='acid' && (b16%2===0 || Math.random()<S.energy*.4)) { const f = bf*pickOne([1,1,1,2,1.5]); bass(f, t, st16*1.4, Math.random()<.3?1:.7, 'acid', S.acidLast && Math.random()<.3 ? S.acidLast : 0); S.acidLast = f; }
@@ -745,22 +816,25 @@ function stepAt(t){
     else if (s.bassStyle==='drone' && b16===0) bass(bf, t, barDur*1.1, .8, 'drone');
   }
   // Arp on peaks (left out on CITY, which keeps fewer layers)
-  if (s.arp && prof.complexity >= .5 && (peak || (full && S.energy>.7)) && b16%2===1) {
-    const tones = chordTones(s, chordDeg, 3); const d = tones[(b16>>1)%3] + 7;
-    square(hzOf(s, d, 2), t, .12, .6, ((b16>>1)%2?.4:-.4));
+  if (s.arp && L.arp && prof.complexity >= .5 && (peak || (full && S.energy>.7)) && b16%2===1) {
+    const tones = chordTones(s, chordDeg, 3), pat = s.arpPat || [0,1,2], idx = pat[(S.arpI++ || 0) % pat.length];
+    const d = tones[idx%3] + (idx>=3 ? s.scale.length : 0) + 7;
+    square(hzOf(s, d, 2), t, .12, .6*accent + .1, ((S.arpI)%2?.4:-.4));
   }
   // Counter-melody: a quiet answering voice, more often on PARKED, rarer on CITY
-  if (full && b16%8===4 && s.lead!=='fuzz' && Math.random() < .45*prof.complexity) {
-    const cm = chordTones(s, chordDeg, 3)[2] + 4;
-    (s.lead==='bell' ? bell : keys)(hzOf(s, cm, 2), t+human(), s.lead==='bell' ? 1.2 : .35, .45, rnd(-.6,.6));
+  // Counter-melody: answers the lead in its gaps, echoing what it played a beat and a half earlier, a third higher
+  const echo = S.motif[(step - 6 + 64) % 64];
+  if (full && L.counter && s.lead!=='fuzz' && !S.motif[step % 64] && echo && b16%2===0 && Math.random() < .5*prof.complexity) {
+    (s.lead==='bell' ? bell : keys)(hzOf(s, echo.d + 2, 2), t+human(), s.lead==='bell' ? 1.2 : .35, .38, rnd(-.6,.6));
   }
   // Melody (motif)
-  const mn = S.motif[step % 32];
-  const play = !rock && mn !== null && (full || (drift && Math.random()<.5) || s.lead==='bell');
+  const mo = S.motif[step % 64], mn = mo ? mo.d : null;
+  const play = !rock && mo && L.lead && (full || (drift && Math.random()<.5) || s.lead==='bell');
   if (play) {
     let deg = mn; if (b16%4===0) { const ct = chordTones(s, chordDeg, 3).map(x=>x%s.scale.length); const dm=((deg%s.scale.length)+s.scale.length)%s.scale.length; if (!ct.includes(dm)) deg += 1; }
-    const len = s.lead==='bell' ? 1.6 : s.lead==='keys' ? .45 : s.lead==='warm' ? .55 : s.lead==='fuzz' ? .13 : (60/s.bpm/4)*rnd(1.2,2.4);
-    LEADS[s.lead](hzOf(s, deg, s.lead==='bell'?3:2), t+human()+sw, len, vel()*(peak?1:.85), rnd(-.25,.25));
+    const st16 = 60/s.bpm/4, held = Math.min(mo.dur, 8)*st16*.92;
+    const len = s.lead==='bell' ? Math.max(1.6, held) : s.lead==='keys' ? Math.max(.3, Math.min(held, 1.2)) : s.lead==='warm' ? Math.max(.3, held) : s.lead==='fuzz' ? .13 : Math.max(st16*1.2, held);
+    LEADS[s.lead](hzOf(s, deg, s.lead==='bell'?3:2), t+human()+sw, len, vel()*(peak?1:.85)*(mo.dur>=6?1.05:1), rnd(-.25,.25));
   }
   S.step++;
 }
