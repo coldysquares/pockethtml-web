@@ -173,7 +173,7 @@
                 // Pass canvas data so contrast filters are processed by Tesseract
                 const imageToProcess = isHighContrast ? canvas.toDataURL() : currentImage.src;
                 
-                const worker = await Tesseract.createWorker({
+                const worker = await Tesseract.createWorker('eng', 1, {
                     logger: m => {
                         if (m.status === 'recognizing text') {
                             status.textContent = `Extracting: ${Math.round(m.progress * 100)}%`;
@@ -183,8 +183,6 @@
                     }
                 });
                 
-                await worker.loadLanguage('eng');
-                await worker.initialize('eng');
                 const { data: { text } } = await worker.recognize(imageToProcess);
                 await worker.terminate();
                 
