@@ -78,6 +78,7 @@
         <button id="contrast-btn" style="display:none;">B/W Contrast</button>
         <button id="ocr-btn" class="primary-btn" style="display:none;">Extract Text</button>
     </div>
+    <button id="hand-btn" style="display:none;">Read Handwriting (online)</button>
 
     <div id="status">Ready. Select or paste an image.</div>
 
@@ -93,6 +94,7 @@
         const ocrBtn = document.getElementById('ocr-btn');
         const contrastBtn = document.getElementById('contrast-btn');
         const copyBtn = document.getElementById('copy-btn');
+        const handBtn = document.getElementById('hand-btn');
         const output = document.getElementById('output');
         const status = document.getElementById('status');
 
@@ -125,6 +127,7 @@
                     preview.style.display = 'block';
                     ocrBtn.style.display = 'block';
                     contrastBtn.style.display = 'block';
+                    handBtn.style.display = 'block';
                     isHighContrast = false;
                     status.textContent = 'Image loaded. Ready to extract.';
                     
@@ -194,6 +197,35 @@
             } finally {
                 ocrBtn.disabled = false;
                 contrastBtn.disabled = false;
+            }
+        });
+
+        // Handwriting: send a downscaled JPEG to our own endpoint, which calls the vision model
+        handBtn.addEventListener('click', async () => {
+            if (!currentImage) return;
+            handBtn.disabled = ocrBtn.disabled = contrastBtn.disabled = true;
+            status.textContent = 'Reading handwriting...';
+            try {
+                const scale = Math.min(1, 1600 / Math.max(currentImage.width, currentImage.height));
+                const c = document.createElement('canvas');
+                c.width = Math.round(currentImage.width * scale);
+                c.height = Math.round(currentImage.height * scale);
+                c.getContext('2d').drawImage(currentImage, 0, 0, c.width, c.height);
+                const image = c.toDataURL('image/jpeg', 0.85).split(',')[1];
+                const res = await fetch('/api/read-handwriting', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ image, mime: 'image/jpeg' })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ').');
+                output.value = data.text;
+                status.textContent = 'Handwriting read.';
+                copyBtn.style.display = 'block';
+            } catch (err) {
+                status.textContent = 'Error: ' + err.message;
+            } finally {
+                handBtn.disabled = ocrBtn.disabled = contrastBtn.disabled = false;
             }
         });
 
