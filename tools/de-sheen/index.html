@@ -695,21 +695,16 @@
       function makeTapeCurve(drivePct) {
         const samples = 4096;
         const curve = new Float32Array(samples);
-        // Scale drive 0..100 -> k = 1.0..5.2
+        // Unity gain at low levels; Drive only rounds off the peaks
         const amount = Math.max(0, Math.min(100, drivePct)) / 100;
-        const k = 1 + amount * 4.2;
+        const k = amount * 1.4;
         const bias = amount * 0.08; // subtle even-harmonic asymmetry
-        const norm = Math.tanh(k);
+        const mid = Math.tanh(k * bias);
+        const slope = k * (1 - mid * mid);
 
         for (let i = 0; i < samples; i++) {
           const x = (i * 2) / (samples - 1) - 1;
-          if (amount === 0) {
-            curve[i] = x;
-          } else {
-            // Soft asymmetric saturation centered near 0
-            const y = (Math.tanh(k * (x + bias)) - Math.tanh(k * bias)) / norm;
-            curve[i] = y;
-          }
+          curve[i] = amount === 0 ? x : (Math.tanh(k * (x + bias)) - mid) / slope;
         }
         return curve;
       }
