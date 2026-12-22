@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Quick OCR</title>
+    <title>Pocket OCR</title>
     <!-- Pull Tesseract strictly client-side -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
@@ -57,34 +57,53 @@
         #status { font-size: 0.85rem; color: #888; text-align: center; min-height: 1.2em; text-transform: uppercase; letter-spacing: 0.5px; }
         .controls { display: flex; gap: 8px; }
         .controls button { flex: 1; }
+        body { max-width: 520px; margin: 0 auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+        button, .file-label { font-family: ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .5px; font-size: .9rem; -webkit-tap-highlight-color: transparent; }
+        button:active, .file-label:active { transform: translateY(2px); }
+        .hidden { display: none !important; }
+        .pick { border: 2px dashed var(--accent); padding: 56px 16px; font-size: 1.05rem; color: var(--accent); background: transparent; }
+        .has-image .pick { padding: 12px 16px; font-size: .85rem; border-width: 1px; }
+        #preview-container { position: relative; max-height: 280px; }
+        #preview { max-height: 280px; }
+        .scanning::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: var(--accent); box-shadow: 0 0 18px 6px rgba(217,119,54,.55); animation: scan 1.4s ease-in-out infinite alternate; }
+        @keyframes scan { from { top: 0; } to { top: calc(100% - 3px); } }
+        #bar { height: 10px; background: #000; border: 1px solid var(--border); }
+        #fill { height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 10px); transition: width .2s; }
+        #output { height: 240px; animation: rise .35s ease-out; }
+        @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
     </style>
 </head>
 <body>
     <div class="header-bar">
-        <h1>Quick OCR</h1>
+        <h1>Pocket OCR</h1>
     </div>
 
-    <label class="file-label">
-        + SELECT IMAGE / SNAP PHOTO
+    <label class="file-label pick">
+        <span id="pick-text">+ Snap or pick a photo</span>
         <input type="file" id="file-input" accept="image/*">
     </label>
 
-    <div id="preview-container">
+    <div id="preview-container" class="hidden">
         <canvas id="canvas" style="display:none;"></canvas>
         <img id="preview" alt="Preview">
     </div>
-    
+
     <div class="controls">
-        <button id="contrast-btn" style="display:none;">B/W Contrast</button>
-        <button id="ocr-btn" class="primary-btn" style="display:none;">Extract Text</button>
+        <button id="ocr-btn" class="primary-btn" style="display:none;">Read Print</button>
+        <button id="hand-btn" style="display:none;">Read Handwriting</button>
     </div>
-    <button id="hand-btn" style="display:none;">Read Handwriting (online)</button>
+    <button id="contrast-btn" style="display:none;">B/W Contrast</button>
 
-    <div id="status">Ready. Select or paste an image.</div>
+    <div id="bar" class="hidden"><div id="fill"></div></div>
+    <div id="status"></div>
 
-    <textarea id="output" placeholder="Extracted text will land here..."></textarea>
-    
-    <button id="copy-btn" style="display:none;">Copy to Clipboard</button>
+    <textarea id="output" class="hidden"></textarea>
+
+    <button id="copy-btn" class="primary-btn" style="display:none;">Copy Text</button>
+    <div class="controls">
+        <button id="share-btn" style="display:none;">Send to AI / Share</button>
+        <button id="doc-btn" style="display:none;">Save as Doc</button>
+    </div>
 
     <script>
         const fileInput = document.getElementById('file-input');
@@ -101,8 +120,35 @@
         let currentImage = null;
         let isHighContrast = false;
 
+        const box = document.getElementById('preview-container');
+        const bar = document.getElementById('bar');
+        const fill = document.getElementById('fill');
+
+        function busy(on) {
+            box.classList.toggle('scanning', on);
+            bar.classList.toggle('hidden', !on);
+            fill.style.width = on ? '8%' : '0';
+            handBtn.disabled = ocrBtn.disabled = contrastBtn.disabled = fileInput.disabled = on;
+        }
+
+        // One engine, loaded as soon as a photo is picked so the read itself starts faster
+        let workerPromise = null;
+        function getWorker() {
+            if (!workerPromise) {
+                workerPromise = Tesseract.createWorker('eng', 1, {
+                    logger: m => {
+                        if (m.status === 'recognizing text' && box.classList.contains('scanning')) {
+                            fill.style.width = Math.max(8, m.progress * 100) + '%';
+                            status.textContent = `Reading: ${Math.round(m.progress * 100)}%`;
+                        }
+                    }
+                }).catch(err => { workerPromise = null; throw err; });
+            }
+            return workerPromise;
+        }
+
         // Handle file selection
-        fileInput.addEventListener('change', (e) => processFile(e.target.files[0]));
+        fileInput.addEventListener('change', (e) => { processFile(e.target.files[0]); e.target.value = ''; });
 
         // Handle global paste (screenshot direct to browser)
         document.addEventListener('paste', (e) => {
@@ -128,8 +174,15 @@
                     ocrBtn.style.display = 'block';
                     contrastBtn.style.display = 'block';
                     handBtn.style.display = 'block';
+                    box.classList.remove('hidden');
+                    document.body.classList.add('has-image');
+                    document.getElementById('pick-text').textContent = 'New photo';
+                    output.value = '';
+                    output.classList.add('hidden');
+                    [copyBtn, shareBtn, docBtn].forEach(b => b.style.display = 'none');
                     isHighContrast = false;
-                    status.textContent = 'Image loaded. Ready to extract.';
+                    if (window.Tesseract) getWorker().catch(() => {});
+                    status.textContent = 'Print or handwriting?';
                     
                     // Buffer to canvas for filters
                     canvas.width = img.width;
@@ -168,42 +221,26 @@
         ocrBtn.addEventListener('click', async () => {
             if (!currentImage) return;
             
-            status.textContent = 'Spinning up engine...';
-            ocrBtn.disabled = true;
-            contrastBtn.disabled = true;
-            
+            status.textContent = 'Starting up...';
+            busy(true);
             try {
                 // Pass canvas data so contrast filters are processed by Tesseract
                 const imageToProcess = isHighContrast ? canvas.toDataURL() : currentImage.src;
-                
-                const worker = await Tesseract.createWorker('eng', 1, {
-                    logger: m => {
-                        if (m.status === 'recognizing text') {
-                            status.textContent = `Extracting: ${Math.round(m.progress * 100)}%`;
-                        } else {
-                            status.textContent = m.status;
-                        }
-                    }
-                });
-                
+                const worker = await getWorker();
                 const { data: { text } } = await worker.recognize(imageToProcess);
-                await worker.terminate();
-                
-                output.value = text.trim();
-                status.textContent = 'Extraction complete.';
-                copyBtn.style.display = 'block';
+                showResult(text.trim());
             } catch (err) {
                 status.textContent = 'Error: ' + err.message;
             } finally {
-                ocrBtn.disabled = false;
-                contrastBtn.disabled = false;
+                busy(false);
             }
         });
 
         // Handwriting: send a downscaled JPEG to our own endpoint, which calls the vision model
         handBtn.addEventListener('click', async () => {
             if (!currentImage) return;
-            handBtn.disabled = ocrBtn.disabled = contrastBtn.disabled = true;
+            busy(true);
+            fill.style.width = '60%';
             status.textContent = 'Reading handwriting...';
             try {
                 const scale = Math.min(1, 1600 / Math.max(currentImage.width, currentImage.height));
@@ -212,28 +249,115 @@
                 c.height = Math.round(currentImage.height * scale);
                 c.getContext('2d').drawImage(currentImage, 0, 0, c.width, c.height);
                 const image = c.toDataURL('image/jpeg', 0.85).split(',')[1];
-                const res = await fetch('/api/read-handwriting', {
+                const send = () => fetch('/api/read-handwriting', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ image, mime: 'image/jpeg' })
                 });
+                let res = await send();
+                // The model is sometimes briefly overloaded; try once more
+                if (res.status >= 500) {
+                    await new Promise(r => setTimeout(r, 1500));
+                    res = await send();
+                }
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ').');
-                output.value = data.text;
-                status.textContent = 'Handwriting read.';
-                copyBtn.style.display = 'block';
+                showResult(data.text);
             } catch (err) {
                 status.textContent = 'Error: ' + err.message;
             } finally {
-                handBtn.disabled = ocrBtn.disabled = contrastBtn.disabled = false;
+                busy(false);
             }
+        });
+
+        const shareBtn = document.getElementById('share-btn');
+        const docBtn = document.getElementById('doc-btn');
+
+        function showResult(text) {
+            if (!text) { status.textContent = 'No text found. Try another photo.'; return; }
+            output.value = text;
+            output.classList.remove('hidden');
+            showActions();
+            status.textContent = 'Done. ' + text.split(/\s+/).length + ' words.';
+            setTimeout(() => (docBtn.parentElement).scrollIntoView({ behavior: 'smooth', block: 'end' }), 100);
+        }
+
+        function showActions() {
+            copyBtn.style.display = 'block';
+            if (navigator.share) shareBtn.style.display = 'block';
+            docBtn.style.display = 'block';
+        }
+
+        // Opens the phone's share sheet; a closed sheet is not an error
+        async function share(payload) {
+            try {
+                await navigator.share(payload);
+            } catch (err) {
+                if (err.name !== 'AbortError') status.textContent = 'Share failed: ' + err.message;
+            }
+        }
+
+        shareBtn.addEventListener('click', () => {
+            if (!output.value.trim()) return;
+            share({ text: output.value });
+        });
+
+        // Smallest valid .docx: three XML files in an uncompressed zip, built on the phone
+        function makeDocx(text, title) {
+            const enc = new TextEncoder();
+            const esc = t => t.replace(/[^\t\n\r\u0020-\uD7FF\uE000-\uFFFD\u{10000}-\u{10FFFF}]/gu, '')
+                .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
+            const body = text.split(/\r?\n/).map(l => '<w:p><w:r><w:t xml:space="preserve">' + esc(l) + '</w:t></w:r></w:p>').join('');
+            const heading = '<w:p><w:pPr><w:spacing w:after="240"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val="32"/></w:rPr><w:t>' + esc(title) + '</w:t></w:r></w:p>';
+            const files = [
+                ['[Content_Types].xml', head + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+                ['_rels/.rels', head + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+                ['word/document.xml', head + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' + heading + body + '</w:body></w:document>']
+            ];
+            const crc = bytes => {
+                let c = ~0;
+                for (const b of bytes) { c ^= b; for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xEDB88320 & -(c & 1)); }
+                return ~c >>> 0;
+            };
+            const u16 = n => [n & 255, (n >>> 8) & 255];
+            const u32 = n => [...u16(n), ...u16(n >>> 16)];
+            const parts = [], directory = [];
+            let offset = 0;
+            for (const [name, content] of files) {
+                const n = enc.encode(name), d = enc.encode(content);
+                const meta = [...u16(20), ...u16(0), ...u16(0), ...u16(0), ...u16(33), ...u32(crc(d)), ...u32(d.length), ...u32(d.length), ...u16(n.length), ...u16(0)];
+                parts.push(new Uint8Array([...u32(0x04034b50), ...meta]), n, d);
+                directory.push(new Uint8Array([...u32(0x02014b50), ...u16(20), ...meta, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), n);
+                offset += 30 + n.length + d.length;
+            }
+            const size = directory.reduce((a, x) => a + x.length, 0);
+            const end = new Uint8Array([...u32(0x06054b50), ...u32(0), ...u16(files.length), ...u16(files.length), ...u32(size), ...u32(offset), ...u16(0)]);
+            return new Blob([...parts, ...directory, end], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+        }
+
+        docBtn.addEventListener('click', () => {
+            if (!output.value.trim()) return;
+            const d = new Date(), two = n => String(n).padStart(2, '0');
+            const name = `Pocket OCR ${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}.docx`;
+            const blob = makeDocx(output.value, 'Pocket OCR, ' + d.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' }));
+            const file = new File([blob], name, { type: blob.type });
+            if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                share({ files: [file] });
+                return;
+            }
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = name;
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 1000);
         });
 
         copyBtn.addEventListener('click', () => {
             output.select();
             document.execCommand('copy');
             const originalText = copyBtn.textContent;
-            copyBtn.textContent = 'COPIED!';
+            copyBtn.textContent = 'Copied ✓';
             setTimeout(() => copyBtn.textContent = originalText, 1500);
         });
     </script>

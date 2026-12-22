@@ -146,17 +146,17 @@
     },
     {
       "id": "quick-ocr",
-      "name": "Quick OCR",
+      "name": "Pocket OCR",
       "description": "Pull the text out of a photo or screenshot, with a black-and-white boost for notebook paper. The reading engine downloads on first use.",
       "kind": "hosted",
       "path": "quick-ocr/",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "status": "live",
       "tags": [
         "image"
       ],
       "added": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-22",
       "home": 9,
       "folder": "image",
       "icon": "🔎",
