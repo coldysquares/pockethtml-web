@@ -226,6 +226,11 @@
   <!-- MAIN RACK CHASSIS -->
   <main class="rack-faceplate w-full max-w-lg rounded-xl p-3 sm:p-5 space-y-3.5">
 
+    <nav style="display:flex;justify-content:space-between">
+      <a href="../../" class="hw-btn" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:6px;font-size:12px;letter-spacing:.12em">&larr; POCKET</a>
+      <button type="button" class="hw-btn" onclick="location.reload()" aria-label="Refresh" style="min-width:44px;min-height:44px;border-radius:6px;font-size:16px">&#8635;</button>
+    </nav>
+
     <!-- HEADER / BRANDING STRIP -->
     <header class="flex items-center justify-between border-b border-[#2d3138] pb-2.5">
       <div class="flex items-center gap-2.5">
@@ -235,7 +240,6 @@
             DE-SHEEN <span class="text-[#eb8c34]">//</span> TAPE CONDITIONER
           </h1>
           <p class="text-[10px] tracking-[0.16em] text-[#8f8a7f] uppercase">
-            <a href="../../">&larr; Pocket</a> &bull; <button type="button" onclick="location.reload()" aria-label="Refresh">&#8635;</button> &bull;
             Model DS-94 &bull; Analog Polish Stripper
           </p>
         </div>
@@ -833,6 +837,9 @@
         // 1. Input Trim Gain (-6 dB to +3 dB)
         const trimGain = ctx.createGain();
         trimGain.gain.value = dbToGain(params.trim);
+        // Force stereo so mono files play on both sides
+        trimGain.channelCount = 2;
+        trimGain.channelCountMode = "explicit";
 
         // 2. Fixed 32 Hz High-Pass Filter
         const hpf = ctx.createBiquadFilter();
@@ -1102,6 +1109,8 @@
 
         // Master bus -> Stereo Splitter -> Analysers -> Destination
         const masterBus = ctx.createGain();
+        masterBus.channelCount = 2;
+        masterBus.channelCountMode = "explicit";
         const vuSplitter = ctx.createChannelSplitter(2);
         const analyserL = ctx.createAnalyser();
         const analyserR = ctx.createAnalyser();
@@ -1310,7 +1319,8 @@
       async function handleFile(file) {
         if (!file) return;
         try {
-          await ensureAudioContext();
+          // Decoding works while audio is still asleep, so never wait on iOS to wake it
+          Promise.resolve(ensureAudioContext()).catch(() => {});
           stopPlayback(true);
           el.loadStateTag.textContent = "DECODING...";
           el.lcdFileName.textContent = "DECODING AUDIO...";
@@ -1433,6 +1443,8 @@
           await new Promise((r) => setTimeout(r, 40));
 
           const srcBuf = state.decodedBuffer;
+          const stem = state.originalStem;
+          const usedParams = JSON.stringify(state.params);
           const tailSec = 0.35;
           const totalDuration = srcBuf.duration + tailSec;
           const totalFrames = Math.ceil(totalDuration * srcBuf.sampleRate);
@@ -1455,13 +1467,19 @@
           offlineSrc.start(0);
 
           const renderedBuffer = await offlineCtx.startRendering();
+          if (state.decodedBuffer !== srcBuf || JSON.stringify(state.params) !== usedParams) {
+            state.lastWavBlob = null;
+            el.exportActions.classList.add("hidden");
+            el.exportStatus.textContent = state.decodedBuffer !== srcBuf ? "NEW TAPE, RENDER AGAIN" : "SETTINGS CHANGED, RENDER AGAIN";
+            return;
+          }
           const wavBlob = encodeWav16(renderedBuffer, Math.round(0.012 * srcBuf.sampleRate), exportGain(srcBuf, renderedBuffer));
 
           if (state.lastWavUrl) {
             URL.revokeObjectURL(state.lastWavUrl);
           }
 
-          const outName = `${state.originalStem}_desheened.wav`;
+          const outName = `${stem}_desheened.wav`;
           const url = URL.createObjectURL(wavBlob);
 
           state.lastWavBlob = wavBlob;

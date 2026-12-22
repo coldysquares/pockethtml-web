@@ -13,7 +13,7 @@
       "description": "Tape conditioner: take the digital glare off a track with EQ, saturation, wobble, room and hiss, A/B it, export a WAV. Nothing is uploaded. Works offline.",
       "kind": "hosted",
       "path": "de-sheen/",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "status": "live",
       "tags": [
         "audio"
