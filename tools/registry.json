@@ -9,7 +9,7 @@
   "tools": [
     {
       "id": "de-sheen",
-      "name": "De-Sheen",
+      "name": "pocket_desheen", "aka": "De-Sheen",
       "description": "Tape conditioner: take the digital glare off a track with EQ, saturation, wobble, room and hiss, A/B it, export a WAV. Nothing is uploaded. Works offline.",
       "kind": "hosted",
       "path": "de-sheen/",
@@ -43,7 +43,7 @@
     },
     {
       "id": "studio",
-      "name": "Pocket Studio",
+      "name": "pocket_studio", "aka": "Pocket Studio",
       "description": "Your own Pocket Studio, no login: shrink video, pull audio out of video, master for SoundCloud (5 presets), transcribe songs. Everything stays on this phone.",
       "kind": "hosted",
       "path": "studio/",
@@ -61,7 +61,7 @@
     },
     {
       "id": "wav-to-mp3",
-      "name": "WAV → MP3",
+      "name": "pocket_wav_to_mp3", "aka": "WAV → MP3",
       "description": "Convert WAV recordings to MP3 on the phone. Nothing is uploaded.",
       "kind": "hosted",
       "path": "wav-to-mp3/",
@@ -78,7 +78,7 @@
     },
     {
       "id": "last-call",
-      "name": "Last Call",
+      "name": "pocket_last_call", "aka": "Last Call",
       "description": "A dive bar of five AI patrons. Pour drinks and watch their confidence stay at 100% while their judgment falls apart, then see what the 1.2-mile drive home really costs.",
       "kind": "hosted",
       "path": "last-call/",
@@ -95,7 +95,7 @@
     },
     {
       "id": "night-cruiser",
-      "name": "Night Cruiser",
+      "name": "pocket_night_cruiser", "aka": "Night Cruiser",
       "description": "Generative driving radio: 7 made-on-phone stations plus your music and live radio, listening profiles, long drive mode, rain, delay, drive, voice co-pilot with trivia, sleep timer, driving lock. Works offline.",
       "kind": "hosted",
       "path": "night-cruiser/",
@@ -112,7 +112,7 @@
     },
     {
       "id": "tape-deck",
-      "name": "Tape Deck",
+      "name": "pocket_tape_deck", "aka": "Tape Deck",
       "description": "Cassette-style player for your own audio. Tracks save to this phone and play offline, shared with Night Cruiser.",
       "kind": "hosted",
       "path": "tape-deck/",
@@ -129,7 +129,7 @@
     },
     {
       "id": "pocketcolor",
-      "name": "PocketColor",
+      "name": "pocket_color", "aka": "PocketColor",
       "description": "Palette maker: color-wheel harmonies or five colors pulled from a photo. Save palettes, export CSS, Tailwind, JSON, an SVG card or an Adobe .ase swatch file. Works offline.",
       "kind": "hosted",
       "path": "pocketcolor/",
@@ -146,7 +146,7 @@
     },
     {
       "id": "quick-ocr",
-      "name": "Pocket OCR",
+      "name": "pocket_ocr", "aka": "Pocket OCR",
       "description": "Pull the text out of a photo or screenshot, with a black-and-white boost for notebook paper. The reading engine downloads on first use.",
       "kind": "hosted",
       "path": "quick-ocr/",
@@ -164,7 +164,7 @@
     },
     {
       "id": "pocketcalm",
-      "name": "PocketCalm",
+      "name": "pocket_calm", "aka": "PocketCalm",
       "description": "Shame-free money and cash tracker. Your numbers stay on this phone.",
       "kind": "hosted",
       "path": "pocketcalm/",
@@ -182,7 +182,7 @@
     },
     {
       "id": "pocketbreath",
-      "name": "PocketBreath",
+      "name": "pocket_breath", "aka": "PocketBreath",
       "description": "Deep breathing instrument. Works offline.",
       "kind": "hosted",
       "path": "pocketbreath/",
@@ -199,7 +199,7 @@
     },
     {
       "id": "signal-drift",
-      "name": "Signal Drift",
+      "name": "pocket_signal_drift", "aka": "Signal Drift",
       "description": "Arcade game: collect the mint signals, dodge the red interference. Works offline.",
       "kind": "hosted",
       "path": "signal-drift/",
@@ -216,7 +216,7 @@
     },
     {
       "id": "pockethtml",
-      "name": "PocketHTML",
+      "name": "pocket_html", "aka": "PocketHTML",
       "icon": "⌨️",
       "description": "Phone HTML editor and previewer, with a library of saved files.",
       "kind": "app",
@@ -232,7 +232,7 @@
     },
     {
       "id": "pocketpdf",
-      "name": "PocketPDF",
+      "name": "pocket_pdf", "aka": "PocketPDF",
       "icon": "📄",
       "description": "PDF companion to PocketHTML.",
       "kind": "app",
@@ -261,7 +261,7 @@
     },
     {
       "id": "pitchback",
-      "name": "Pitchback",
+      "name": "pocket_pitchback", "aka": "Pitchback",
       "icon": "🎤",
       "description": "Sing it back.",
       "kind": "app",
@@ -277,7 +277,7 @@
     },
     {
       "id": "tabbycat",
-      "name": "Tabbycat",
+      "name": "pocket_tabbycat", "aka": "Tabbycat",
       "icon": "🎸",
       "description": "Guitar songbook. Songs live in the browser that saved them.",
       "kind": "app",

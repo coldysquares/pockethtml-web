@@ -32,7 +32,7 @@
     .tile-dot { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; }
     .tile-dot.building { background: #ffc46b; }
     .tile-dot.offline { background: var(--accent); }
-    .tile-name { font-size: 12px; line-height: 1.2; text-align: center; max-width: 84px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .tile-name { font-size: 12px; line-height: 1.2; text-align: center; max-width: 84px; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
     .cards { display: grid; gap: 8px; }
     .card { border: 1px solid var(--line); border-radius: 14px; background: var(--panel); padding: 13px 14px; display: grid; gap: 6px; }
     .card-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
@@ -119,7 +119,7 @@
       const a = link('', href || '#', 'tile');
       const box = el('div', 'tile-icon' + (icon ? '' : ' mono'), icon || monogram(name));
       if (dot) box.append(el('span', 'tile-dot ' + dot));
-      a.append(box, el('div', 'tile-name', name));
+      a.append(box, el('div', 'tile-name', name.replace(/_/g, '_\u200b')));
       if (!href) a.removeAttribute('href');
       return a;
     }
@@ -140,8 +140,8 @@
       if (meta.length) card.append(el('div', 'card-meta', meta.join(' · ')));
       const actions = el('div', 'card-actions');
       if (href) actions.append(link('Open', href, 'primary'));
-      const older = draftsOf.get(family(t.name));
-      if (older && older.length) card.append(el('div', 'card-meta', older.length + (older.length > 1 ? ' older drafts of this are' : ' older draft of this is') + ' in your Library, folded in here'));
+      const older = [...new Set([family(t.name), family(t.aka || t.name)])].flatMap(k => draftsOf.get(k) || []);
+      if (older.length) card.append(el('div', 'card-meta', older.length + (older.length > 1 ? ' older drafts of this are' : ' older draft of this is') + ' in your Library, folded in here'));
       if (t.kind === 'hosted') {
         actions.append(link('Edit in PocketHTML', 'edit/?src=' + encodeURIComponent('/tools/' + t.path + 'index.html')));
         actions.append(link('History', REPO + '/commits/main/tools/' + t.path));
@@ -191,17 +191,18 @@
     }
 
     function matches(q, ...fields) {
-      return !q || fields.some(f => String(f || '').toLowerCase().includes(q));
+      const flat = v => String(v || '').toLowerCase().replace(/_/g, ' ');
+      return !q || fields.some(f => flat(f).includes(flat(q)));
     }
 
     function render() {
       groupsEl.textContent = '';
       toggleEl.textContent = view === 'grid' ? 'List' : 'Grid';
       const q = searchEl.value.trim().toLowerCase();
-      const tools = (registry.tools || []).filter(t => matches(q, t.name, t.description, (t.tags || []).join(' ')));
+      const tools = (registry.tools || []).filter(t => matches(q, t.name, t.aka, t.description, (t.tags || []).join(' ')));
       // One tile per project: copies and versions of the same file collapse into the newest one,
       // and drafts of a tool that already lives in Pocket are folded into that tool.
-      const toolKeys = new Set((registry.tools || []).map(t => family(t.name)));
+      const toolKeys = new Set((registry.tools || []).flatMap(t => [family(t.name), family(t.aka || t.name)]));
       const fams = new Map();
       docs.forEach(d => {
         const k = family(d.title || d.name);
