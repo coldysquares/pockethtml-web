@@ -886,14 +886,22 @@
         flutterOsc.type = "sine";
         flutterOsc.frequency.value = 4.7;
         const flutterDepth = ctx.createGain();
+        const flutterOsc2 = ctx.createOscillator();
+        flutterOsc2.type = "sine";
+        flutterOsc2.frequency.value = 7.3;
+        const wowOsc2 = ctx.createOscillator();
+        wowOsc2.type = "sine";
+        wowOsc2.frequency.value = 0.83;
 
         const driftNorm = Math.max(0, Math.min(100, params.drift)) / 100;
-        // Max musical excursion ~2.2ms total (1.6ms wow + 0.6ms flutter)
-        wowDepth.gain.value = driftNorm * 0.0016;
-        flutterDepth.gain.value = driftNorm * 0.0006;
+        // Uneven wow and flutter: mismatched rates so it drifts instead of pulsing like vibrato
+        wowDepth.gain.value = driftNorm * 0.0013;
+        flutterDepth.gain.value = driftNorm * 0.00013;
 
         wowOsc.connect(wowDepth).connect(driftDelay.delayTime);
         flutterOsc.connect(flutterDepth).connect(driftDelay.delayTime);
+        wowOsc2.connect(wowDepth);
+        flutterOsc2.connect(flutterDepth);
 
         // 8. Stereo Width Narrower (ChannelSplitter -> 4 Gain Matrix -> ChannelMerger)
         const splitter = ctx.createChannelSplitter(2);
@@ -978,11 +986,15 @@
             modulatorsStarted = true;
             wowOsc.start(startTime);
             flutterOsc.start(startTime);
+            wowOsc2.start(startTime);
+            flutterOsc2.start(startTime);
             hissSource.start(startTime);
             if (durationSec && isFinite(durationSec)) {
               const stopAt = startTime + durationSec + 0.5;
               wowOsc.stop(stopAt);
               flutterOsc.stop(stopAt);
+              wowOsc2.stop(stopAt);
+              flutterOsc2.stop(stopAt);
               hissSource.stop(stopAt);
             }
           },
@@ -990,6 +1002,8 @@
             if (!modulatorsStarted) return;
             try { wowOsc.stop(); } catch (_) {}
             try { flutterOsc.stop(); } catch (_) {}
+            try { wowOsc2.stop(); } catch (_) {}
+            try { flutterOsc2.stop(); } catch (_) {}
             try { hissSource.stop(); } catch (_) {}
           },
           updateParams(p) {
@@ -1007,8 +1021,8 @@
             driveCompGain.gain.setTargetAtTime(driveMakeup(p), t, tau);
 
             const dn = Math.max(0, Math.min(100, p.drift)) / 100;
-            wowDepth.gain.setTargetAtTime(dn * 0.0016, t, tau);
-            flutterDepth.gain.setTargetAtTime(dn * 0.0006, t, tau);
+            wowDepth.gain.setTargetAtTime(dn * 0.0013, t, tau);
+            flutterDepth.gain.setTargetAtTime(dn * 0.00013, t, tau);
 
             const widthVal = Math.max(0, Math.min(100, p.width)) / 100;
             gLL.gain.setTargetAtTime(0.5 + 0.5 * widthVal, t, tau);
@@ -1341,7 +1355,27 @@
       // =========================================================================
       // OFFLINE RENDER & 16-BIT PCM WAV ENCODER
       // =========================================================================
-      function encodeWav16(audioBuffer, skip = 0) {
+      function rmsAndPeak(buf) {
+        let sum = 0, peak = 0;
+        for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+          const d = buf.getChannelData(ch);
+          for (let i = 0; i < d.length; i++) {
+            const a = Math.abs(d[i]);
+            sum += a * a;
+            if (a > peak) peak = a;
+          }
+        }
+        return { energy: Math.sqrt(sum / buf.numberOfChannels), peak };
+      }
+
+      // Bounce comes back as loud as the file that went in, peaks no higher than -1 dBFS
+      function exportGain(src, out) {
+        const a = rmsAndPeak(src), b = rmsAndPeak(out);
+        if (b.energy < 1e-6 || b.peak < 1e-6 || a.energy < 1e-6) return 1;
+        return Math.min(a.energy / b.energy, dbToGain(-1) / b.peak);
+      }
+
+      function encodeWav16(audioBuffer, skip = 0, gain = 1) {
         const numCh = 2;
         const sr = audioBuffer.sampleRate;
         const length = audioBuffer.length - skip;
@@ -1376,8 +1410,8 @@
         let offset = 44;
 
         for (let i = 0; i < length; i++) {
-          const l = Math.max(-1, Math.min(1, left[i + skip]));
-          const r = Math.max(-1, Math.min(1, right[i + skip]));
+          const l = Math.max(-1, Math.min(1, left[i + skip] * gain));
+          const r = Math.max(-1, Math.min(1, right[i + skip] * gain));
           view.setInt16(offset, l < 0 ? l * 0x8000 : l * 0x7fff, true);
           view.setInt16(offset + 2, r < 0 ? r * 0x8000 : r * 0x7fff, true);
           offset += 4;
@@ -1421,7 +1455,7 @@
           offlineSrc.start(0);
 
           const renderedBuffer = await offlineCtx.startRendering();
-          const wavBlob = encodeWav16(renderedBuffer, Math.round(0.012 * srcBuf.sampleRate));
+          const wavBlob = encodeWav16(renderedBuffer, Math.round(0.012 * srcBuf.sampleRate), exportGain(srcBuf, renderedBuffer));
 
           if (state.lastWavUrl) {
             URL.revokeObjectURL(state.lastWavUrl);
