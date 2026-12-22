@@ -428,8 +428,12 @@ function drumKit(c){
     hat: hatBuf(.025), hatOpen: hatBuf(.12)
   };
 }
+// Tells iOS this is a music player, so it keeps playing with the phone locked or in another app.
+// The voice co-pilot needs the mic, which a playback-only session can block, so it steps aside while voice is on.
+function background(voice){ try { if (navigator.audioSession) navigator.audioSession.type = voice ? 'auto' : 'playback'; } catch(e){} }
 function init(){
-  if (N.ctx) { if (N.ctx.state==='suspended') N.ctx.resume(); return true; }
+  background(S.voice);
+  if (N.ctx) { if (N.ctx.state!=='running') N.ctx.resume(); return true; }
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { $('status').textContent = 'NO WEB AUDIO'; return false; }
   const c = N.ctx = new AC({ latencyHint:'playback' });
@@ -860,7 +864,16 @@ function stepAt(t){
 function scheduler(){
   if (!S.playing || !N.ctx) return;
   const s = st(); if (!s.bpm) return;
-  while (S.next < N.ctx.currentTime + .15) { stepAt(S.next); S.next += 60/s.bpm/4; }
+  // Phones slow timers down in the background, so write further ahead there
+  const now = N.ctx.currentTime, ahead = document.hidden ? 3 : .15;
+  if (S.next < now) S.next = now + .05; // fell behind: pick up where the music was instead of rushing the missed notes
+  while (S.next < now + ahead) { stepAt(S.next); S.next += 60/s.bpm/4; }
+}
+// Second heartbeat, driven by the audio clock itself. It keeps the music being written even if timers stall.
+function heartbeat(id){
+  if (!S.playing || !N.ctx || id !== S.beat) return;
+  const b = N.ctx.createBufferSource(); b.buffer = N.hush || (N.hush = N.ctx.createBuffer(1, Math.round(N.ctx.sampleRate*.5), N.ctx.sampleRate));
+  b.connect(N.ctx.destination); b.onended = () => { if (id !== S.beat) return; scheduler(); heartbeat(id); }; b.start();
 }
 
 /* ================= PLAYBACK ================= */
@@ -877,13 +890,13 @@ async function play(){
     await live.play().then(()=>$('status').textContent='ON AIR').catch(()=>$('status').textContent='NO SIGNAL');
   } else {
     player.pause(); live.pause();
-    S.step = 0; S.lastSection = -1; S.motif = null; rollStation(); S.next = N.ctx.currentTime + .08;
-    S.timer = setInterval(scheduler, 25); $('status').textContent='MADE LIVE';
+    S.step = 0; S.lastSection = -1; S.motif = null; rollStation(); S.next = Math.max(N.ctx.currentTime + .08, S.next || 0);
+    S.timer = setInterval(scheduler, 25); heartbeat(S.beat = (S.beat||0) + 1); $('status').textContent='MADE LIVE';
   }
   clearInterval(S.evolve); S.evolve = setInterval(evolve, 1500);
   apply(); paint(); wake();
 }
-function pause(){ S.playing=false; clearInterval(S.timer); clearInterval(S.evolve); player.pause(); live.pause(); $('section').textContent='PAUSED'; apply(); paint(); }
+function pause(){ S.playing=false; S.beat=(S.beat||0)+1; clearInterval(S.timer); clearInterval(S.evolve); player.pause(); live.pause(); $('section').textContent='PAUSED'; apply(); paint(); }
 // Evolving sound design: slow filter and delay-time drift, small reverb changes (held steady in long drive mode)
 function evolve(){
   if (!S.playing || !N.ctx) return;
@@ -1028,10 +1041,10 @@ function cmd(raw){
 }
 function voice(on){
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if (!SR) { $('heard').textContent='Voice commands are not supported in this browser.'; return; }
-  S.voice=on;
+  S.voice=on; background(on);
   if (on) { if (!S.rec) { S.rec=new SR(); S.rec.lang='en-US'; S.rec.continuous=true; S.rec.interimResults=false;
       S.rec.onresult=e=>{ const r=e.results[e.results.length-1]; if (r.isFinal) cmd(r[0].transcript); };
-      S.rec.onerror=e=>{ if (e.error==='not-allowed'){ S.voice=false; $('qVoice').classList.remove('on'); } };
+      S.rec.onerror=e=>{ if (e.error==='not-allowed'){ S.voice=false; background(false); $('qVoice').classList.remove('on'); } };
       S.rec.onend=()=>{ if (S.voice) setTimeout(()=>{ try{S.rec.start();}catch(e){} },400); }; }
     try{S.rec.start();}catch(e){} }
   else if (S.rec) { try{S.rec.abort();}catch(e){} }
@@ -1057,10 +1070,11 @@ $('sleep').onchange = e => { clearTimeout(S.sleep); const m=+e.target.value; if 
   setTimeout(()=>{ pause(); $('status').textContent='SLEEP TIMER'; $('sleep').value='0'; }, 2500);
 }, m*60000); };
 async function wake(){ try { if ('wakeLock' in navigator && !S.wake) { S.wake=await navigator.wakeLock.request('screen'); S.wake.addEventListener('release',()=>S.wake=null); } } catch(e){} }
-document.addEventListener('visibilitychange', ()=>{ if (document.visibilityState==='visible' && S.playing) { if (N.ctx && N.ctx.state!=='running') N.ctx.resume(); wake(); } });
+document.addEventListener('visibilitychange', ()=>{ if (document.hidden) scheduler(); else if (S.playing) { if (N.ctx && N.ctx.state!=='running') N.ctx.resume(); wake(); } });
 function media(){
   if (!('mediaSession' in navigator)) return;
-  try { navigator.mediaSession.metadata=new MediaMetadata({title:$('name').textContent, artist:'Night Cruiser', album:st().name});
+  try { navigator.mediaSession.playbackState = S.playing ? 'playing' : 'paused';
+    navigator.mediaSession.metadata=new MediaMetadata({title:$('name').textContent, artist:'Night Cruiser', album:st().name});
     navigator.mediaSession.setActionHandler('play',play); navigator.mediaSession.setActionHandler('pause',pause);
     navigator.mediaSession.setActionHandler('nexttrack',()=>$('next').click()); navigator.mediaSession.setActionHandler('previoustrack',()=>$('prev').click()); } catch(e){}
 }

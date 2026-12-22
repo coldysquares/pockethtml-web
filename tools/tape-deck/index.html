@@ -429,7 +429,9 @@ const PocketAudio = (() => {
  const vol = $('volSlider'), volVal = $('volVal'), btnPlay = $('btnPlay'), folderFilter = $('folderFilter');
 
  function initAudio() {
-   if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+   // Tells iOS this is a music player, so the tape keeps rolling with the phone locked or in another app
+   try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
+   if (ctx) { if (ctx.state !== 'running') ctx.resume(); return; }
    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
    ctx = new AC();
    outGain = ctx.createGain(); outGain.gain.value = +vol.value; outGain.connect(ctx.destination);
@@ -525,6 +527,9 @@ const PocketAudio = (() => {
    requestAnimationFrame(tick);
  }
  requestAnimationFrame(tick);
+ document.addEventListener('visibilitychange', () => { if (!document.hidden && isPlaying && ctx && ctx.state !== 'running') ctx.resume(); });
+ const lockScreen = s => { if ('mediaSession' in navigator) navigator.mediaSession.playbackState = s; };
+ audio.addEventListener('playing', () => lockScreen('playing')); audio.addEventListener('pause', () => lockScreen('paused'));
  audio.addEventListener('ended', () => { if (current + 1 < tracks.length) playTrack(current + 1); else stop(); });
  scrub.addEventListener('input', e => { if (audio.duration > 0) audio.currentTime = e.target.value / 100 * audio.duration; });
  function setVol() { const v = +vol.value; volVal.textContent = v.toFixed(2); if (outGain) outGain.gain.value = v; else audio.volume = v; try { localStorage.setItem('tape.vol', v); } catch (e) {} }

@@ -99,13 +99,13 @@
       "description": "Generative driving radio: 7 made-on-phone stations plus your music and live radio, listening profiles, long drive mode, rain, delay, drive, voice co-pilot with trivia, sleep timer, driving lock. Works offline.",
       "kind": "hosted",
       "path": "night-cruiser/",
-      "version": "2.6.1",
+      "version": "2.6.2",
       "status": "live",
       "tags": [
         "audio"
       ],
       "added": "2026-11-07",
-      "updated": "2026-11-07",
+      "updated": "2026-12-22",
       "icon": "🌃",
       "home": 5,
       "folder": "audio"
@@ -116,13 +116,13 @@
       "description": "Cassette-style player for your own audio. Tracks save to this phone and play offline, shared with Night Cruiser.",
       "kind": "hosted",
       "path": "tape-deck/",
-      "version": "1.4.0",
+      "version": "1.4.1",
       "status": "live",
       "tags": [
         "audio"
       ],
       "added": "2026-11-07",
-      "updated": "2026-11-07",
+      "updated": "2026-12-22",
       "icon": "📼",
       "home": 4,
       "folder": "audio"
