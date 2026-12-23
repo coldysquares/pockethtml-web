@@ -3,6 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="robots" content="noindex">
     <title>pocket_ocr</title>
     <!-- Pull Tesseract strictly client-side -->
     <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
@@ -54,7 +55,6 @@
         }
         textarea:focus { outline: 1px solid var(--accent); }
         
-        #code-input { flex: 2; min-width: 0; background: #000; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 12px; font-size: 1rem; }
         #status { font-size: 0.85rem; color: #888; text-align: center; min-height: 1.2em; text-transform: uppercase; letter-spacing: 0.5px; }
         .controls { display: flex; gap: 8px; }
         .controls button { flex: 1; }
@@ -93,10 +93,6 @@
         <button id="ocr-btn" class="primary-btn" style="display:none;">Read Print</button>
         <button id="hand-btn" style="display:none;">Read Handwriting</button>
     </div>
-    <form id="code-form" class="controls hidden">
-        <input type="password" id="code-input" aria-label="Handwriting passcode" placeholder="Handwriting passcode" autocomplete="current-password">
-        <button type="submit" class="primary-btn">Unlock</button>
-    </form>
     <button id="contrast-btn" style="display:none;">B/W Contrast</button>
 
     <div id="bar" class="hidden"><div id="fill"></div></div>
@@ -241,39 +237,9 @@
             }
         });
 
-        // Handwriting needs a passcode. It is typed once per browser, or comes from a private link ending in #code=...
-        const CODE_KEY = 'pocket_ocr.passcode';
-        const codeForm = document.getElementById('code-form');
-        const codeInput = document.getElementById('code-input');
-        let passcode = '';
-        try { passcode = localStorage.getItem(CODE_KEY) || ''; } catch (err) {}
-        function setPasscode(value) {
-            passcode = value;
-            try { value ? localStorage.setItem(CODE_KEY, value) : localStorage.removeItem(CODE_KEY); } catch (err) {}
-        }
-        function askPasscode(message) {
-            status.textContent = message;
-            codeForm.classList.remove('hidden');
-            codeInput.focus();
-        }
-        if (location.hash.startsWith('#code=')) {
-            try { setPasscode(decodeURIComponent(location.hash.slice(6))); } catch (err) {}
-            history.replaceState(null, '', location.pathname + location.search);
-        }
-        codeForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const value = codeInput.value.trim();
-            if (!value) return;
-            setPasscode(value);
-            codeInput.value = '';
-            codeForm.classList.add('hidden');
-            handBtn.click();
-        });
-
         // Handwriting: send a downscaled JPEG to our own endpoint, which calls the vision model
         handBtn.addEventListener('click', async () => {
             if (!currentImage) return;
-            if (!passcode) return askPasscode('Handwriting needs a passcode.');
             busy(true);
             fill.style.width = '60%';
             status.textContent = 'Reading handwriting...';
@@ -286,7 +252,7 @@
                 const image = c.toDataURL('image/jpeg', 0.85).split(',')[1];
                 const send = () => fetch('/api/read-handwriting', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'X-Passcode': encodeURIComponent(passcode) },
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ image, mime: 'image/jpeg' })
                 });
                 let res = await send();
@@ -296,7 +262,6 @@
                     res = await send();
                 }
                 const data = await res.json().catch(() => ({}));
-                if (res.status === 401) { setPasscode(''); return askPasscode('Wrong passcode. Try again.'); }
                 if (!res.ok) throw new Error(data.error || 'Request failed (' + res.status + ').');
                 showResult(data.text);
             } catch (err) {

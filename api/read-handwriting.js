@@ -1,11 +1,14 @@
-const { createHash, timingSafeEqual } = require('node:crypto');
-
 const MAX_BASE64_CHARS = 4 * 1024 * 1024;
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.6-flash';
 const PROMPT = 'Transcribe all handwritten and printed text in this image exactly as written. Keep line breaks, list dashes and punctuation. Do not correct spelling, do not add commentary, and do not describe the image. If a word is unreadable, write [?] in its place.';
 
-const digest = value => createHash('sha256').update(value).digest();
-const matches = (given, wanted) => timingSafeEqual(digest(given), digest(wanted));
+function isOwnPage(request) {
+  try {
+    return new URL(request.headers.origin).host === request.headers.host;
+  } catch {
+    return false;
+  }
+}
 
 module.exports = async function handler(request, response) {
   response.setHeader('Cache-Control', 'no-store');
@@ -15,11 +18,9 @@ module.exports = async function handler(request, response) {
     return response.status(405).json({ error: 'Use POST.' });
   }
 
-  // Each read spends the Gemini key, so nothing past this point runs without the passcode.
-  const passcode = process.env.HANDWRITING_PASSCODE;
-  if (!passcode) return response.status(403).json({ error: 'Handwriting is locked until HANDWRITING_PASSCODE is set in Vercel.' });
-  const given = request.headers['x-passcode'];
-  if (typeof given !== 'string' || !matches(given, encodeURIComponent(passcode))) return response.status(401).json({ error: 'Wrong passcode.' });
+  // Each read spends the Gemini key, so only answer the Pocket OCR page on this same site.
+  // This stops other sites and casual scripts. A script can fake the header, so the real ceiling is the spend cap in Google AI Studio.
+  if (!isOwnPage(request)) return response.status(403).json({ error: 'Open Pocket OCR to read handwriting.' });
 
   const key = process.env.GEMINI_API_KEY;
   if (!key) return response.status(500).json({ error: 'GEMINI_API_KEY is not set in Vercel.' });
