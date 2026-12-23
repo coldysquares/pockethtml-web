@@ -34,6 +34,11 @@ That copies the file, adds the registry entry at v1.0.0 (or bumps the patch vers
 
 Statuses: `live`, `building`, `idea`. Apps deployed elsewhere are registry entries with `"kind": "app"` and a `url`.
 
+## Handwriting passcode
+Pocket OCR's "Read handwriting" button spends the Gemini key, so `api/read-handwriting.js` needs a passcode. Set `HANDWRITING_PASSCODE` in Vercel (Production), then redeploy. Without it, handwriting is locked for everyone. Reading print needs no passcode.
+
+A browser remembers the passcode after one use. A private bookmark also works: `/tools/quick-ocr/#code=<passcode>`. Never publish that link.
+
 ## Run locally
 Any static server works:
 
