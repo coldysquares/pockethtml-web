@@ -34,6 +34,9 @@ That copies the file, adds the registry entry at v1.0.0 (or bumps the patch vers
 
 Statuses: `live`, `building`, `idea`. Apps deployed elsewhere are registry entries with `"kind": "app"` and a `url`.
 
+## Handwriting in Pocket OCR
+"Read handwriting" spends the Gemini key. It is open to anyone using the page, and `api/read-handwriting.js` refuses requests from anywhere else. The page is kept out of search results. Set a monthly spend cap for the key's project at https://aistudio.google.com/spend.
+
 ## Run locally
 Any static server works:
 
