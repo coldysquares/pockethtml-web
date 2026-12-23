@@ -25,6 +25,23 @@
       "icon": "✨"
     },
     {
+      "id": "jam",
+      "name": "pocket_jam", "aka": "Pocket Jam",
+      "description": "Jam over your own finished songs: the tape warps (speed, scratch, lock, reverse, haunt) while chord, bass, drum and keys layers stay locked to their own groove and always in key. Loop layers, keep or roll WAVs. Works offline.",
+      "kind": "hosted",
+      "path": "jam/",
+      "version": "1.0.0",
+      "status": "live",
+      "tags": [
+        "audio"
+      ],
+      "added": "2026-12-22",
+      "updated": "2026-12-22",
+      "folder": "audio",
+      "home": 17,
+      "icon": "🎹"
+    },
+    {
       "id": "income-plan",
       "name": "Today's plan",
       "description": "Your Income plan page on Claude: today's checklist is the newest entry at the bottom. Opens with your Claude login, no usage needed.",
