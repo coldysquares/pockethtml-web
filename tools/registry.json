@@ -44,10 +44,10 @@
     {
       "id": "scrap-dealer",
       "name": "pocket_scrap_dealer", "aka": "Scrap Dealer",
-      "description": "Cut-up table for your own notes: deals three random scraps from your pile, lock the ones that collide well, save the combo, or shred them into new lines made only of your own words. Notes stay on this phone. Works offline.",
+      "description": "Cut-up table for your own notes: deals three random scraps from your pile, or three from different years with Time Machine, lock the ones that collide well, save the combo, or shred them into new lines made only of your own words. Notes stay on this phone. Works offline.",
       "kind": "hosted",
       "path": "scrap-dealer/",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "live",
       "tags": [
         "music"
