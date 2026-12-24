@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#f4f1ea">
+  <meta name="theme-color" content="#0d0f12">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="pocket_scrap_dealer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:;">
@@ -14,21 +14,26 @@
        DESIGN TOKENS & RESET
        ======================================================================== */
     :root {
-      --bg: #f4f1ea;
-      --paper: #fcfaf5;
-      --ink: #18181b;
-      --muted: #52525b;
+      color-scheme: dark;
+      --bg: #0d0f12;
+      --paper: #171a20;
+      --paper-focus: #1f232b;
+      --ink: #f4f1ea;
+      --line: #6b707c;
+      --shade: #2c323b;
+      --muted: #a5abb6;
       --accent: #ea580c;
-      --accent-hover: #c2410c;
-      --lock-bg: #ffedd5;
+      --accent-hover: #f97316;
+      --on-accent: #14161a;
+      --lock-bg: #33200f;
       --lock-border: #ea580c;
-      --danger: #b91c1c;
-      --danger-bg: #fee2e2;
-      --ok: #15803d;
-      --ok-bg: #dcfce7;
-      --border: 2px solid var(--ink);
-      --shadow: 3px 3px 0 var(--ink);
-      --shadow-sm: 2px 2px 0 var(--ink);
+      --danger: #dc2626;
+      --danger-bg: #3a1517;
+      --ok: #4ade80;
+      --ok-bg: #11301d;
+      --border: 2px solid var(--line);
+      --shadow: 3px 3px 0 var(--shade);
+      --shadow-sm: 2px 2px 0 var(--shade);
       --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
     }
@@ -139,7 +144,7 @@
       width: 14px;
       height: 14px;
       background: var(--accent);
-      border: 2px solid var(--ink);
+      border: 2px solid var(--line);
       display: inline-block;
     }
 
@@ -185,7 +190,7 @@
     }
 
     .capture-input:focus {
-      background: #ffffff;
+      background: var(--paper-focus);
       border-color: var(--accent);
     }
 
@@ -256,7 +261,7 @@
 
     .btn:active:not(:disabled) {
       transform: translate(2px, 2px);
-      box-shadow: 1px 1px 0 var(--ink);
+      box-shadow: 1px 1px 0 var(--shade);
     }
 
     .btn:disabled {
@@ -266,7 +271,7 @@
 
     .btn-accent {
       background: var(--accent);
-      color: #ffffff;
+      color: var(--on-accent);
     }
 
     .btn-accent:hover:not(:disabled) {
@@ -297,7 +302,7 @@
     }
 
     .select-input:focus, .text-input:focus, .text-area:focus {
-      background: #ffffff;
+      background: var(--paper-focus);
       border-color: var(--accent);
     }
 
@@ -486,7 +491,7 @@
     .scrap-card.locked {
       background: var(--lock-bg);
       border-color: var(--lock-border);
-      box-shadow: 4px 4px 0 var(--ink);
+      box-shadow: 4px 4px 0 var(--shade);
     }
 
     .scrap-card.snap {
@@ -514,7 +519,7 @@
 
     .scrap-card.locked .card-head {
       background: var(--accent);
-      color: #ffffff;
+      color: var(--on-accent);
     }
 
     .card-source-badge {
@@ -554,7 +559,7 @@
       justify-content: space-between;
       gap: 8px;
       padding: 8px 10px;
-      border-top: 1.5px dashed var(--ink);
+      border-top: 1.5px dashed var(--line);
       font-family: var(--font-mono);
       font-size: 0.68rem;
       color: var(--muted);
@@ -575,7 +580,7 @@
     .mini-btn {
       min-height: 34px;
       padding: 0 8px;
-      border: 1.5px solid var(--ink);
+      border: 1.5px solid var(--line);
       background: var(--paper);
       font-family: var(--font-mono);
       font-size: 0.68rem;
@@ -715,7 +720,7 @@
       justify-content: space-between;
       gap: 8px;
       padding-top: 8px;
-      border-top: 1.5px dashed var(--ink);
+      border-top: 1.5px dashed var(--line);
       font-family: var(--font-mono);
       font-size: 0.7rem;
       color: var(--muted);
@@ -730,7 +735,7 @@
 
     .tag-chip {
       padding: 2px 6px;
-      border: 1.5px solid var(--ink);
+      border: 1.5px solid var(--line);
       background: var(--bg);
       color: var(--ink);
       font-weight: 700;
@@ -751,7 +756,7 @@
     .combo-slot {
       padding: 10px;
       background: var(--bg);
-      border: 1.5px solid var(--ink);
+      border: 1.5px solid var(--line);
       font-size: 0.88rem;
       white-space: pre-wrap;
       word-break: break-word;
@@ -779,7 +784,7 @@
     }
 
     .drop-zone {
-      border: 2px dashed var(--ink);
+      border: 2px dashed var(--line);
       background: var(--bg);
       padding: 24px 16px;
       text-align: center;
@@ -831,7 +836,7 @@
       width: 18px;
       height: 18px;
       margin-top: 2px;
-      accent-color: var(--ink);
+      accent-color: var(--accent);
       flex-shrink: 0;
     }
 
