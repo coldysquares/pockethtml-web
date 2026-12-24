@@ -30,13 +30,13 @@
       "description": "Jam over your own finished songs: the tape warps (speed, scratch, lock, reverse, haunt) while chord, bass, drum and keys layers stay locked to their own groove and always in key. Loop layers, keep or roll WAVs. Works offline.",
       "kind": "hosted",
       "path": "jam/",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "live",
       "tags": [
         "audio"
       ],
       "added": "2026-12-22",
-      "updated": "2026-12-22",
+      "updated": "2026-12-24",
       "folder": "audio",
       "home": 17,
       "icon": "🎹"
