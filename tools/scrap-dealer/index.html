@@ -1,0 +1,2257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="pocket_scrap_dealer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: blob:;">
+  <title>pocket_scrap_dealer</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%2318181b'/><rect x='4' y='4' width='24' height='24' fill='%23ea580c'/><path d='M9 11h14M9 16h10M9 21h12' stroke='%23f4f1ea' stroke-width='2.5' stroke-linecap='square'/></svg>">
+  <style>
+    /* ========================================================================
+       DESIGN TOKENS & RESET
+       ======================================================================== */
+    :root {
+      --bg: #f4f1ea;
+      --paper: #fcfaf5;
+      --ink: #18181b;
+      --muted: #52525b;
+      --accent: #ea580c;
+      --accent-hover: #c2410c;
+      --lock-bg: #ffedd5;
+      --lock-border: #ea580c;
+      --danger: #b91c1c;
+      --danger-bg: #fee2e2;
+      --ok: #15803d;
+      --ok-bg: #dcfce7;
+      --border: 2px solid var(--ink);
+      --shadow: 3px 3px 0 var(--ink);
+      --shadow-sm: 2px 2px 0 var(--ink);
+      --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100%;
+      background-color: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      overflow-x: hidden;
+    }
+
+    button, input, textarea, select {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    /* ========================================================================
+       STICKY HEADER & ZERO-FRICTION CAPTURE BAR
+       ======================================================================== */
+    .top-chrome {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--bg);
+      border-bottom: var(--border);
+      padding-top: env(safe-area-inset-top);
+    }
+
+    /* Only shown when hosted in Pocket; hidden when the file runs on its own. */
+    .pocket-nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 800;
+    }
+
+    .pocket-nav[hidden] {
+      display: none;
+    }
+
+    .pocket-nav a, .pocket-nav button {
+      min-height: 44px;
+      min-width: 44px;
+      margin: -8px 0;
+      display: inline-flex;
+      align-items: center;
+      color: inherit;
+      text-decoration: none;
+      background: none;
+      border: 0;
+    }
+
+    .pocket-nav button {
+      justify-content: flex-end;
+      font-size: 1.1rem;
+    }
+
+    .chrome-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 10px 12px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-family: var(--font-mono);
+      font-size: 0.92rem;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-mark {
+      width: 14px;
+      height: 14px;
+      background: var(--accent);
+      border: 2px solid var(--ink);
+      display: inline-block;
+    }
+
+    .brand-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 4px 8px;
+      border: var(--border);
+      background: var(--paper);
+      transition: background-color 0.15s ease;
+    }
+
+    .pill.flash {
+      background: var(--lock-bg);
+      border-color: var(--accent);
+    }
+
+    .capture-form {
+      display: flex;
+      gap: 8px;
+      align-items: stretch;
+    }
+
+    .capture-input {
+      flex: 1;
+      min-width: 0;
+      min-height: 46px;
+      padding: 10px 12px;
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      font-size: 1rem;
+      outline: none;
+      border-radius: 0;
+      -webkit-appearance: none;
+    }
+
+    .capture-input:focus {
+      background: #ffffff;
+      border-color: var(--accent);
+    }
+
+    /* ========================================================================
+       4-TAB NAVIGATION
+       ======================================================================== */
+    .tab-nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+
+    .tab-btn {
+      min-height: 42px;
+      padding: 6px 4px;
+      border: var(--border);
+      background: var(--paper);
+      box-shadow: var(--shadow-sm);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.06s ease, background-color 0.1s ease;
+    }
+
+    .tab-btn:active {
+      transform: translate(1px, 1px);
+    }
+
+    .tab-btn.active {
+      background: var(--ink);
+      color: var(--paper);
+      box-shadow: none;
+      transform: translate(2px, 2px);
+    }
+
+    .tab-count {
+      opacity: 0.75;
+      font-size: 0.68rem;
+    }
+
+    /* ========================================================================
+       BUTTONS & SHARED CONTROLS
+       ======================================================================== */
+    .btn {
+      min-height: 44px;
+      padding: 0 14px;
+      border: var(--border);
+      background: var(--paper);
+      box-shadow: var(--shadow);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: transform 0.06s ease, box-shadow 0.06s ease, background-color 0.1s ease;
+      user-select: none;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 var(--ink);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-accent:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: #ffffff;
+    }
+
+    .btn-sm {
+      min-height: 36px;
+      padding: 0 10px;
+      font-size: 0.72rem;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .select-input, .text-input, .text-area {
+      width: 100%;
+      padding: 10px 12px;
+      border: var(--border);
+      background: var(--paper);
+      box-shadow: var(--shadow-sm);
+      font-size: 0.92rem;
+      outline: none;
+      border-radius: 0;
+    }
+
+    .select-input:focus, .text-input:focus, .text-area:focus {
+      background: #ffffff;
+      border-color: var(--accent);
+    }
+
+    .text-area {
+      min-height: 120px;
+      resize: vertical;
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+    }
+
+    .file-input-hidden {
+      display: none;
+    }
+
+    /* ========================================================================
+       UTILITY DRAWER (TOGGLEABLE FROM HEADER)
+       ======================================================================== */
+    .utility-drawer {
+      background: var(--paper);
+      border-bottom: var(--border);
+    }
+
+    .utility-drawer[hidden] {
+      display: none;
+    }
+
+    .utility-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 14px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .utility-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .meter-track {
+      width: 100%;
+      height: 14px;
+      border: var(--border);
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .meter-fill {
+      height: 100%;
+      background: var(--ink);
+      width: 0%;
+      transition: width 0.2s ease;
+    }
+
+    .meter-fill.warn {
+      background: var(--accent);
+    }
+
+    .utility-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* ========================================================================
+       BANNERS
+       ======================================================================== */
+    .banner-stack {
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 0 12px;
+    }
+
+    .banner {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .banner[hidden] {
+      display: none;
+    }
+
+    .banner.warn {
+      background: var(--lock-bg);
+      border-color: var(--accent);
+    }
+
+    .banner.error {
+      background: var(--danger-bg);
+      border-color: var(--danger);
+    }
+
+    .banner.ok {
+      background: var(--ok-bg);
+      border-color: var(--ok);
+    }
+
+    /* ========================================================================
+       MAIN STAGE
+       ======================================================================== */
+    .main-stage {
+      flex: 1;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 12px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .toolbar-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .filter-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .filter-label {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    /* ========================================================================
+       DEAL TAB: 3-CARD CUT-UP TRAY
+       ======================================================================== */
+    .card-tray {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 820px) {
+      .card-tray {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 16px;
+      }
+    }
+
+    .scrap-card {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      min-height: 220px;
+      cursor: pointer;
+      transition: transform 0.08s ease, background-color 0.12s ease;
+    }
+
+    @media (min-width: 820px) {
+      .scrap-card {
+        min-height: 300px;
+      }
+    }
+
+    .scrap-card.locked {
+      background: var(--lock-bg);
+      border-color: var(--lock-border);
+      box-shadow: 4px 4px 0 var(--ink);
+    }
+
+    .scrap-card.snap {
+      animation: cardSnap 0.15s ease-out;
+    }
+
+    @keyframes cardSnap {
+      0% { transform: translateY(5px) scale(0.985); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-bottom: var(--border);
+      background: var(--bg);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+
+    .scrap-card.locked .card-head {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .card-source-badge {
+      padding: 2px 6px;
+      border: 1.5px solid currentColor;
+      max-width: 170px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 0.66rem;
+    }
+
+    .card-body {
+      flex: 1;
+      padding: 16px 14px;
+      font-size: 1.04rem;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-y: auto;
+      max-height: 320px;
+    }
+
+    .card-body.empty {
+      color: var(--muted);
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .card-foot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-top: 1.5px dashed var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--muted);
+    }
+
+    .card-date {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .card-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mini-btn {
+      min-height: 34px;
+      padding: 0 8px;
+      border: 1.5px solid var(--ink);
+      background: var(--paper);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+    }
+
+    .mini-btn.locked-btn {
+      background: var(--ink);
+      color: var(--lock-bg);
+    }
+
+    .deal-controls {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    @media (min-width: 600px) {
+      .deal-controls {
+        grid-template-columns: 1.5fr 1fr 1fr;
+      }
+    }
+
+    .deal-controls .btn {
+      min-height: 54px;
+      font-size: 0.92rem;
+    }
+
+    .feedback-line {
+      min-height: 22px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .feedback-line strong {
+      color: var(--ok);
+    }
+
+    /* ========================================================================
+       EMPTY STATE BOX
+       ======================================================================== */
+    .empty-box {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 28px 18px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .empty-box h2 {
+      font-family: var(--font-mono);
+      font-size: 1rem;
+      text-transform: uppercase;
+    }
+
+    .empty-box p {
+      max-width: 480px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    /* ========================================================================
+       LISTS (COMBOS & PILE)
+       ======================================================================== */
+    .list-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .list-card {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow-sm);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .list-text {
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.95rem;
+    }
+
+    .list-meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 8px;
+      border-top: 1.5px dashed var(--ink);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    .list-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .tag-chip {
+      padding: 2px 6px;
+      border: 1.5px solid var(--ink);
+      background: var(--bg);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .combo-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    @media (min-width: 760px) {
+      .combo-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .combo-slot {
+      padding: 10px;
+      background: var(--bg);
+      border: 1.5px solid var(--ink);
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    /* ========================================================================
+       IMPORT TAB
+       ======================================================================== */
+    .import-panel {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .section-title {
+      font-family: var(--font-mono);
+      font-size: 0.86rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .drop-zone {
+      border: 2px dashed var(--ink);
+      background: var(--bg);
+      padding: 24px 16px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      transition: background-color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .drop-zone.dragover {
+      background: var(--lock-bg);
+      border-color: var(--accent);
+      border-style: solid;
+    }
+
+    .upload-btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+    }
+
+    .hint-text {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--muted);
+      max-width: 600px;
+    }
+
+    .options-box {
+      padding: 12px;
+      background: var(--bg);
+      border: var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 0.86rem;
+      cursor: pointer;
+    }
+
+    .check-row input {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--ink);
+      flex-shrink: 0;
+    }
+
+    .field-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Sticky Top Chrome: Brand, Capture Bar, 4-Tab Nav -->
+  <header class="top-chrome">
+    <div class="chrome-inner">
+      <div id="pocket-nav" class="pocket-nav" hidden>
+        <a href="../../">&larr; POCKET</a>
+        <button id="pocket-refresh" type="button" aria-label="Refresh">&#8635;</button>
+      </div>
+      <div class="brand-bar">
+        <div class="brand-title">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>Scrap Dealer</span>
+        </div>
+        <div class="brand-right">
+          <span id="pile-pill" class="pill" aria-live="polite">0 scraps</span>
+          <button id="toggle-utility-btn" type="button" class="btn btn-sm" aria-expanded="false" aria-controls="utility-drawer">
+            Utility
+          </button>
+        </div>
+      </div>
+
+      <!-- Zero-Friction Capture Bar -->
+      <form id="capture-form" class="capture-form" autocomplete="off">
+        <input
+          id="capture-input"
+          class="capture-input"
+          type="text"
+          placeholder="Type a raw line or phrase... (Enter to drop)"
+          aria-label="Type a raw line or phrase"
+        >
+        <button type="submit" class="btn btn-accent">Add</button>
+      </form>
+
+      <!-- 4-Tab Navigation -->
+      <nav id="tab-nav" class="tab-nav" role="tablist" aria-label="Main Navigation">
+        <button type="button" class="tab-btn active" data-tab="deal" role="tab" aria-selected="true">Deal</button>
+        <button type="button" class="tab-btn" data-tab="combos" role="tab" aria-selected="false">
+          Combos <span id="nav-combos-count" class="tab-count">(0)</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="pile" role="tab" aria-selected="false">
+          Pile <span id="nav-pile-count" class="tab-count">(0)</span>
+        </button>
+        <button type="button" class="tab-btn" data-tab="import" role="tab" aria-selected="false">Import</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Toggleable Compact Utility Drawer -->
+  <section id="utility-drawer" class="utility-drawer" hidden aria-label="Storage and Backup Utility">
+    <div class="utility-inner">
+      <div class="utility-top">
+        <span id="util-counts">Scraps: 0 &bull; Combos: 0</span>
+        <span id="util-bytes">0.0 KB / 5 MB</span>
+      </div>
+      <div class="meter-track">
+        <div id="util-meter-fill" class="meter-fill"></div>
+      </div>
+      <div class="utility-actions">
+        <button id="export-json-btn" type="button" class="btn btn-accent btn-sm">Export JSON</button>
+        <label class="btn btn-sm" for="import-json-input">Import JSON</label>
+        <input id="import-json-input" class="file-input-hidden" type="file" accept=".json,application/json">
+        <button id="clear-all-btn" type="button" class="btn btn-sm">Clear All</button>
+        <span id="util-msg" class="hint-text"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Non-Blocking Storage / Status Banners -->
+  <div class="banner-stack">
+    <div id="warn-banner" class="banner warn" hidden role="status">
+      <span id="warn-banner-text"></span>
+    </div>
+    <div id="err-banner" class="banner error" hidden role="alert">
+      <span id="err-banner-text"></span>
+    </div>
+  </div>
+
+  <!-- Active Tab View -->
+  <main id="main-stage" class="main-stage"></main>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ======================================================================
+         1. CONSTANTS
+         ====================================================================== */
+      const STORAGE_KEY = 'scrap_dealer:state:v1';
+      const BACKUP_KEY = 'scrap_dealer:corrupt_backup';
+      const SCHEMA_VERSION = 1;
+      const SOFT_WARN_BYTES = 3.5 * 1024 * 1024; // 3.5 MB
+      const MAX_QUOTA_BYTES = 5 * 1024 * 1024;   // 5 MB display ceiling
+      const WRITE_DEBOUNCE_MS = 300;
+      const PAGE_SIZE = 50;
+
+      const ALLOWED_TEXT_EXTS = new Set([
+        'txt', 'md', 'markdown', 'lrc', 'csv', 'json', 'rtf', 'text', 'log'
+      ]);
+
+      const IGNORED_PATH_SEGMENTS = new Set([
+        '.git', 'node_modules', '__MACOSX', '.svn', '.hg', '.idea', '.vscode'
+      ]);
+
+      /* ======================================================================
+         2. HELPERS
+         ====================================================================== */
+      function uid() {
+        return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      function formatDate(isoOrStr) {
+        if (!isoOrStr) return '';
+        const d = new Date(isoOrStr);
+        if (Number.isNaN(d.getTime())) return String(isoOrStr);
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        return y + '-' + m + '-' + day + ' ' + hh + ':' + mm;
+      }
+
+      function copyText(text) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          return navigator.clipboard.writeText(text).catch(function () {
+            return fallbackCopy(text);
+          });
+        }
+        return Promise.resolve(fallbackCopy(text));
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-9999px';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try {
+          ok = document.execCommand('copy');
+        } catch (err) {
+          ok = false;
+        }
+        document.body.removeChild(ta);
+        return ok;
+      }
+
+      /* ======================================================================
+         3. DEDICATED LOCAL STORAGE MODULE
+         ====================================================================== */
+      const Storage = (function () {
+        let writeTimer = null;
+        let pendingState = null;
+        let memoryFallback = false;
+        let lastBytes = 0;
+        let softWarning = false;
+        let lastError = '';
+
+        function createEmptyEnvelope() {
+          return {
+            schemaVersion: SCHEMA_VERSION,
+            updatedAt: new Date().toISOString(),
+            settings: {},
+            scraps: [],
+            combos: []
+          };
+        }
+
+        function measureBytes(str) {
+          try {
+            return new Blob([str]).size;
+          } catch (err) {
+            return str.length * 2;
+          }
+        }
+
+        function migrate(data) {
+          if (!data || typeof data !== 'object') return createEmptyEnvelope();
+          // Support legacy "records" key if user imports an older backup
+          const scraps = Array.isArray(data.scraps)
+            ? data.scraps
+            : (Array.isArray(data.records) ? data.records : []);
+          const combos = Array.isArray(data.combos) ? data.combos : [];
+          return {
+            schemaVersion: SCHEMA_VERSION,
+            updatedAt: data.updatedAt || new Date().toISOString(),
+            settings: data.settings && typeof data.settings === 'object' ? data.settings : {},
+            scraps: scraps.map(function (s) {
+              return {
+                id: s.id || uid(),
+                text: String(s.text || ''),
+                source: s.source || 'manual',
+                file: s.file || '',
+                createdAt: s.createdAt || s.sourceDate || new Date().toISOString()
+              };
+            }),
+            combos: combos.map(function (c) {
+              return {
+                id: c.id || uid(),
+                texts: Array.isArray(c.texts) ? c.texts : [],
+                createdAt: c.createdAt || new Date().toISOString()
+              };
+            })
+          };
+        }
+
+        function load() {
+          let raw = null;
+          try {
+            raw = window.localStorage.getItem(STORAGE_KEY);
+          } catch (err) {
+            memoryFallback = true;
+            lastError = 'localStorage is blocked in this browser context. Running in memory only — export JSON to save.';
+            const fresh = createEmptyEnvelope();
+            lastBytes = measureBytes(JSON.stringify(fresh));
+            return fresh;
+          }
+
+          if (raw === null) {
+            const fresh = createEmptyEnvelope();
+            writeNow(fresh);
+            return fresh;
+          }
+
+          try {
+            const parsed = JSON.parse(raw);
+            if (!parsed || typeof parsed !== 'object' || (!Array.isArray(parsed.scraps) && !Array.isArray(parsed.records))) {
+              throw new Error('Malformed envelope');
+            }
+            const migrated = migrate(parsed);
+            lastBytes = measureBytes(raw);
+            softWarning = lastBytes >= SOFT_WARN_BYTES;
+            return migrated;
+          } catch (err) {
+            try {
+              window.localStorage.setItem(BACKUP_KEY, raw);
+            } catch (backupErr) {
+              // Ignore backup error
+            }
+            lastError = 'Stored JSON was corrupted and backed up to "' + BACKUP_KEY + '". Reset to a clean state.';
+            const fresh = createEmptyEnvelope();
+            writeNow(fresh);
+            return fresh;
+          }
+        }
+
+        function writeNow(stateObj) {
+          pendingState = null;
+          if (writeTimer) {
+            clearTimeout(writeTimer);
+            writeTimer = null;
+          }
+          stateObj.updatedAt = new Date().toISOString();
+          const serialized = JSON.stringify(stateObj);
+          lastBytes = measureBytes(serialized);
+          softWarning = lastBytes >= SOFT_WARN_BYTES;
+
+          if (memoryFallback) return false;
+
+          try {
+            window.localStorage.setItem(STORAGE_KEY, serialized);
+            return true;
+          } catch (err) {
+            memoryFallback = true;
+            if (err && (err.name === 'QuotaExceededError' || err.code === 22)) {
+              lastError = 'Storage quota exceeded. Switched to in-memory mode — export JSON and trim your pile.';
+            } else {
+              lastError = 'Cannot write to localStorage. Switched to in-memory mode — export JSON to keep changes.';
+            }
+            return false;
+          }
+        }
+
+        function scheduleWrite(stateObj) {
+          pendingState = stateObj;
+          if (writeTimer) clearTimeout(writeTimer);
+          writeTimer = setTimeout(function () {
+            if (pendingState) {
+              writeNow(pendingState);
+              renderChromeStats();
+            }
+          }, WRITE_DEBOUNCE_MS);
+        }
+
+        function flush() {
+          if (pendingState) {
+            writeNow(pendingState);
+          }
+        }
+
+        function validateImport(obj) {
+          if (!obj || typeof obj !== 'object') return 'Root JSON must be an object.';
+          if (typeof obj.schemaVersion !== 'number' || obj.schemaVersion < 1) return 'Missing or invalid schemaVersion.';
+          if (!Array.isArray(obj.scraps) && !Array.isArray(obj.records)) return 'Missing scraps array.';
+          if (!Array.isArray(obj.combos)) return 'Missing combos array.';
+          return null;
+        }
+
+        return {
+          load: load,
+          scheduleWrite: scheduleWrite,
+          writeNow: writeNow,
+          flush: flush,
+          migrate: migrate,
+          validateImport: validateImport,
+          getStats: function () {
+            return {
+              bytes: lastBytes,
+              softWarning: softWarning,
+              memoryFallback: memoryFallback,
+              error: lastError
+            };
+          }
+        };
+      })();
+
+      /* ======================================================================
+         4. SMART IMPORTER PIPELINE (APPLE NOTES, FOLDERS, FILES, PASTE)
+         ====================================================================== */
+      function isHiddenOrIgnoredPath(relPath) {
+        const parts = String(relPath || '').split('/').filter(Boolean);
+        for (let i = 0; i < parts.length; i++) {
+          const seg = parts[i];
+          if (seg.startsWith('.') || IGNORED_PATH_SEGMENTS.has(seg)) {
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function isAllowedTextFile(fileName) {
+        const idx = fileName.lastIndexOf('.');
+        if (idx === -1) return false;
+        const ext = fileName.slice(idx + 1).toLowerCase();
+        return ALLOWED_TEXT_EXTS.has(ext);
+      }
+
+      function looksLikeCodeBlock(text) {
+        const t = text.trim();
+        if (!t) return false;
+        if (
+          t.startsWith('<!DOCTYPE') ||
+          t.startsWith('<html') ||
+          t.startsWith('import React') ||
+          t.startsWith('export default') ||
+          t.startsWith('function ') && t.includes('{') && t.includes('}')
+        ) {
+          return true;
+        }
+        // Check high code-symbol density on longer blocks
+        if (t.length > 160) {
+          const matches = t.match(/[{};<>[\]=]/g);
+          const ratio = matches ? (matches.length / t.length) : 0;
+          if (ratio > 0.085) return true;
+        }
+        return false;
+      }
+
+      function splitTextByGranularity(text, granularity) {
+        if (granularity === 'whole') return [text.trim()];
+        if (granularity === 'lines') return text.split(/\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+        return text.split(/\n\s*\n+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      }
+
+      function parseRawContentToScraps(rawText, meta, options) {
+        const cleanRaw = String(rawText || '').replace(/\r\n/g, '\n').trim();
+        if (!cleanRaw) return { scraps: [], skippedCode: 0 };
+
+        let skippedCode = 0;
+        const out = [];
+
+        // Detect Apple Notes Shortcuts dump (<<END>> + Title===Date===Body)
+        const isAppleDump = cleanRaw.includes('<<END>>') && cleanRaw.includes('===');
+
+        if (isAppleDump) {
+          const chunks = cleanRaw.split('<<END>>');
+          for (let i = 0; i < chunks.length; i++) {
+            const chunk = chunks[i].trim();
+            if (!chunk) continue;
+            const sep1 = chunk.indexOf('===');
+            const sep2 = sep1 !== -1 ? chunk.indexOf('===', sep1 + 3) : -1;
+            let title = '';
+            let noteDate = meta.fallbackDate;
+            let body = chunk;
+
+            if (sep1 !== -1 && sep2 !== -1) {
+              title = chunk.slice(0, sep1).trim();
+              noteDate = chunk.slice(sep1 + 3, sep2).trim() || meta.fallbackDate;
+              body = chunk.slice(sep2 + 3);
+            }
+
+            const bodyTrim = body.trim();
+            if (!title && !bodyTrim) continue;
+            if (!bodyTrim && (title === 'New Note' || title === '.' || title.length <= 1)) continue;
+
+            // Stitch 50-char Apple Notes untitled splits & deduplicate "..." truncated titles
+            let fullText = '';
+            if (options.stitchTitles && title) {
+              const endsEllipsis = title.endsWith('...') || title.endsWith('\u2026');
+              const prefix = endsEllipsis ? title.slice(0, title.endsWith('...') ? -3 : -1).trim() : title;
+              const midWordCut = title.length === 50 && body.length > 0 && !/^\s/.test(body);
+
+              if (midWordCut) {
+                fullText = title + body;
+              } else if (endsEllipsis && bodyTrim.toLowerCase().startsWith(prefix.toLowerCase())) {
+                fullText = bodyTrim;
+              } else if (bodyTrim && bodyTrim.toLowerCase().startsWith(title.toLowerCase())) {
+                fullText = bodyTrim;
+              } else if (bodyTrim) {
+                fullText = title + '\n' + bodyTrim;
+              } else {
+                fullText = title;
+              }
+            } else {
+              fullText = title && bodyTrim ? (title + '\n' + bodyTrim) : (title || bodyTrim);
+            }
+
+            fullText = fullText.trim();
+            if (!fullText) continue;
+
+            if (options.skipCode && looksLikeCodeBlock(fullText)) {
+              skippedCode++;
+              continue;
+            }
+
+            const pieces = splitTextByGranularity(fullText, options.granularity);
+            for (let j = 0; j < pieces.length; j++) {
+              if (pieces[j].length < 2) continue;
+              out.push({
+                text: pieces[j],
+                source: meta.source,
+                file: meta.file,
+                createdAt: noteDate
+              });
+            }
+          }
+        } else {
+          if (options.skipCode && looksLikeCodeBlock(cleanRaw)) {
+            return { scraps: [], skippedCode: 1 };
+          }
+          const pieces = splitTextByGranularity(cleanRaw, options.granularity);
+          for (let j = 0; j < pieces.length; j++) {
+            if (pieces[j].length < 2) continue;
+            if (options.skipCode && looksLikeCodeBlock(pieces[j])) {
+              skippedCode++;
+              continue;
+            }
+            out.push({
+              text: pieces[j],
+              source: meta.source,
+              file: meta.file,
+              createdAt: meta.fallbackDate
+            });
+          }
+        }
+
+        return { scraps: out, skippedCode: skippedCode };
+      }
+
+      function readFileAsText(file) {
+        return new Promise(function (resolve, reject) {
+          const reader = new FileReader();
+          reader.onload = function (ev) { resolve(String(ev.target.result || '')); };
+          reader.onerror = function () { reject(new Error('Failed to read ' + file.name)); };
+          reader.readAsText(file);
+        });
+      }
+
+      // Recursively read all files from a dropped FileSystemEntry (handles >100 entries per dir)
+      function collectEntriesRecursively(entry, basePath) {
+        return new Promise(function (resolve) {
+          if (!entry) {
+            resolve([]);
+            return;
+          }
+          if (entry.isFile) {
+            entry.file(function (file) {
+              const relPath = basePath ? (basePath + '/' + file.name) : file.name;
+              resolve([{ file: file, relPath: relPath }]);
+            }, function () {
+              resolve([]);
+            });
+          } else if (entry.isDirectory) {
+            const nextBase = basePath ? (basePath + '/' + entry.name) : entry.name;
+            if (isHiddenOrIgnoredPath(nextBase)) {
+              resolve([]);
+              return;
+            }
+            const reader = entry.createReader();
+            const allEntries = [];
+
+            function readBatch() {
+              reader.readEntries(function (batch) {
+                if (!batch || batch.length === 0) {
+                  Promise.all(allEntries.map(function (child) {
+                    return collectEntriesRecursively(child, nextBase);
+                  })).then(function (nested) {
+                    const flat = [];
+                    for (let i = 0; i < nested.length; i++) {
+                      for (let j = 0; j < nested[i].length; j++) {
+                        flat.push(nested[i][j]);
+                      }
+                    }
+                    resolve(flat);
+                  });
+                } else {
+                  for (let i = 0; i < batch.length; i++) {
+                    allEntries.push(batch[i]);
+                  }
+                  readBatch();
+                }
+              }, function () {
+                resolve([]);
+              });
+            }
+            readBatch();
+          } else {
+            resolve([]);
+          }
+        });
+      }
+
+      async function ingestFileList(fileItems) {
+        const stats = {
+          scanned: fileItems.length,
+          textImported: 0,
+          skipped: 0,
+          dupes: 0,
+          added: 0
+        };
+
+        const existingSet = new Set();
+        if (ui.importOptions.dedupe) {
+          for (let i = 0; i < state.scraps.length; i++) {
+            existingSet.add(state.scraps[i].text);
+          }
+        }
+
+        const newlyAdded = [];
+
+        for (let i = 0; i < fileItems.length; i++) {
+          const item = fileItems[i];
+          const file = item.file;
+          const relPath = item.relPath || file.webkitRelativePath || file.name;
+
+          if (isHiddenOrIgnoredPath(relPath) || !isAllowedTextFile(file.name)) {
+            stats.skipped++;
+            continue;
+          }
+
+          let rawText = '';
+          try {
+            rawText = await readFileAsText(file);
+          } catch (err) {
+            stats.skipped++;
+            continue;
+          }
+
+          // Determine folder path as source tag (fallback to filename if root file)
+          const slashIdx = relPath.lastIndexOf('/');
+          const folderSource = slashIdx !== -1 ? relPath.slice(0, slashIdx) : file.name;
+          const fallbackDate = file.lastModified
+            ? new Date(file.lastModified).toISOString()
+            : new Date().toISOString();
+
+          const parsed = parseRawContentToScraps(
+            rawText,
+            { source: folderSource, file: file.name, fallbackDate: fallbackDate },
+            ui.importOptions
+          );
+
+          if (parsed.scraps.length === 0) {
+            stats.skipped++;
+            continue;
+          }
+
+          stats.textImported++;
+          for (let j = 0; j < parsed.scraps.length; j++) {
+            const candidate = parsed.scraps[j];
+            if (ui.importOptions.dedupe && existingSet.has(candidate.text)) {
+              stats.dupes++;
+              continue;
+            }
+            existingSet.add(candidate.text);
+            newlyAdded.push({
+              id: uid(),
+              text: candidate.text,
+              source: candidate.source,
+              file: candidate.file,
+              createdAt: candidate.createdAt
+            });
+          }
+        }
+
+        if (newlyAdded.length > 0) {
+          state.scraps = newlyAdded.concat(state.scraps);
+          Storage.writeNow(state);
+          stats.added = newlyAdded.length;
+          // Auto-fill empty deal slots
+          dealSlots(false);
+        }
+
+        ui.lastImportSummary = stats;
+        renderAll();
+      }
+
+      /* ======================================================================
+         5. APPLICATION STATE
+         ====================================================================== */
+      let state = Storage.load();
+
+      const ui = {
+        activeTab: 'deal', // 'deal' | 'combos' | 'pile' | 'import'
+        utilityOpen: false,
+        clearConfirmArmed: false,
+        dealFilter: 'ALL',
+        pileFilter: 'ALL',
+        pileSearch: '',
+        pileLimit: PAGE_SIZE,
+        slots: [
+          { scrapId: null, locked: false },
+          { scrapId: null, locked: false },
+          { scrapId: null, locked: false }
+        ],
+        dealFeedback: 'Tap any card to lock it. Press Space to deal.',
+        importOptions: {
+          granularity: 'stanzas',
+          skipCode: true,
+          dedupe: true,
+          stitchTitles: true
+        },
+        pasteText: '',
+        lastImportSummary: null
+      };
+
+      /* ======================================================================
+         6. DOM REFERENCES
+         ====================================================================== */
+      const elCaptureForm = document.getElementById('capture-form');
+      const elCaptureInput = document.getElementById('capture-input');
+      const elPilePill = document.getElementById('pile-pill');
+      const elToggleUtilityBtn = document.getElementById('toggle-utility-btn');
+      const elUtilityDrawer = document.getElementById('utility-drawer');
+      const elUtilCounts = document.getElementById('util-counts');
+      const elUtilBytes = document.getElementById('util-bytes');
+      const elUtilMeterFill = document.getElementById('util-meter-fill');
+      const elExportJsonBtn = document.getElementById('export-json-btn');
+      const elImportJsonInput = document.getElementById('import-json-input');
+      const elClearAllBtn = document.getElementById('clear-all-btn');
+      const elUtilMsg = document.getElementById('util-msg');
+      const elTabNav = document.getElementById('tab-nav');
+      const elNavCombosCount = document.getElementById('nav-combos-count');
+      const elNavPileCount = document.getElementById('nav-pile-count');
+      const elWarnBanner = document.getElementById('warn-banner');
+      const elWarnText = document.getElementById('warn-banner-text');
+      const elErrBanner = document.getElementById('err-banner');
+      const elErrText = document.getElementById('err-banner-text');
+      const elMainStage = document.getElementById('main-stage');
+
+      /* ======================================================================
+         7. CORE ACTIONS
+         ====================================================================== */
+      function getScrapById(id) {
+        if (!id) return null;
+        for (let i = 0; i < state.scraps.length; i++) {
+          if (state.scraps[i].id === id) return state.scraps[i];
+        }
+        return null;
+      }
+
+      function getUniqueSources() {
+        const set = new Set();
+        for (let i = 0; i < state.scraps.length; i++) {
+          set.add(state.scraps[i].source || 'manual');
+        }
+        return Array.from(set).sort();
+      }
+
+      function getFilteredPool(sourceFilter) {
+        if (!sourceFilter || sourceFilter === 'ALL') return state.scraps;
+        return state.scraps.filter(function (s) {
+          return (s.source || 'manual') === sourceFilter;
+        });
+      }
+
+      function pickRandomFromPool(pool, excludeIds) {
+        if (pool.length === 0) return null;
+        const available = pool.filter(function (s) { return !excludeIds.has(s.id); });
+        const list = available.length > 0 ? available : pool;
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function dealSlots(triggerSnap, singleIndex) {
+        const pool = getFilteredPool(ui.dealFilter);
+        const used = new Set();
+
+        for (let i = 0; i < ui.slots.length; i++) {
+          const valid = ui.slots[i].scrapId && getScrapById(ui.slots[i].scrapId);
+          if (ui.slots[i].locked && valid) {
+            used.add(ui.slots[i].scrapId);
+          } else if (typeof singleIndex === 'number' && i !== singleIndex && valid) {
+            used.add(ui.slots[i].scrapId);
+          }
+        }
+
+        const snapped = [];
+        for (let i = 0; i < ui.slots.length; i++) {
+          if (typeof singleIndex === 'number' && i !== singleIndex) continue;
+          if (typeof singleIndex !== 'number' && ui.slots[i].locked && getScrapById(ui.slots[i].scrapId)) continue;
+
+          const picked = pickRandomFromPool(pool, used);
+          ui.slots[i].scrapId = picked ? picked.id : null;
+          if (picked) used.add(picked.id);
+          if (triggerSnap) snapped.push(i);
+        }
+
+        if (ui.activeTab === 'deal') {
+          renderMainStage(snapped);
+        }
+      }
+
+      function addManualScrap(text) {
+        const clean = text.trim();
+        if (!clean) return;
+        const scrap = {
+          id: uid(),
+          text: clean,
+          source: 'manual',
+          file: '',
+          createdAt: new Date().toISOString()
+        };
+        state.scraps.unshift(scrap);
+        Storage.scheduleWrite(state);
+
+        // Fill first empty slot if on Deal
+        for (let i = 0; i < ui.slots.length; i++) {
+          if (!ui.slots[i].scrapId) {
+            ui.slots[i].scrapId = scrap.id;
+            break;
+          }
+        }
+
+        elPilePill.classList.add('flash');
+        setTimeout(function () { elPilePill.classList.remove('flash'); }, 260);
+        ui.dealFeedback = 'Added scrap to pile.';
+        renderAll();
+      }
+
+      function saveCurrentCombo() {
+        const texts = [];
+        for (let i = 0; i < ui.slots.length; i++) {
+          const s = getScrapById(ui.slots[i].scrapId);
+          if (s) texts.push(s.text);
+        }
+        if (texts.length === 0) {
+          ui.dealFeedback = 'Nothing on the table to save.';
+          renderMainStage();
+          return;
+        }
+        state.combos.unshift({
+          id: uid(),
+          texts: texts,
+          createdAt: new Date().toISOString()
+        });
+        Storage.scheduleWrite(state);
+        ui.dealFeedback = '<strong>Saved ' + texts.length + '-card combo!</strong>';
+        renderAll();
+      }
+
+      function copyCurrentCombo() {
+        const texts = [];
+        for (let i = 0; i < ui.slots.length; i++) {
+          const s = getScrapById(ui.slots[i].scrapId);
+          if (s) texts.push(s.text);
+        }
+        if (texts.length === 0) return;
+        copyText(texts.join('\n\n---\n\n')).then(function () {
+          ui.dealFeedback = '<strong>Copied current combo to clipboard.</strong>';
+          renderMainStage();
+        });
+      }
+
+      /* ======================================================================
+         8. RENDERING
+         ====================================================================== */
+      function renderChromeStats() {
+        const stats = Storage.getStats();
+        const sCount = state.scraps.length;
+        const cCount = state.combos.length;
+        const pct = Math.min(100, (stats.bytes / MAX_QUOTA_BYTES) * 100);
+
+        elPilePill.textContent = sCount + (sCount === 1 ? ' scrap' : ' scraps');
+        elNavPileCount.textContent = '(' + sCount + ')';
+        elNavCombosCount.textContent = '(' + cCount + ')';
+
+        elUtilCounts.textContent = 'Scraps: ' + sCount + ' \u2022 Combos: ' + cCount;
+        elUtilBytes.textContent = formatBytes(stats.bytes) + ' / 5 MB (' + pct.toFixed(1) + '%)';
+        elUtilMeterFill.style.width = pct.toFixed(1) + '%';
+        elUtilMeterFill.classList.toggle('warn', stats.softWarning);
+
+        elClearAllBtn.textContent = ui.clearConfirmArmed ? 'Confirm Clear All?' : 'Clear All';
+        elClearAllBtn.classList.toggle('btn-danger', ui.clearConfirmArmed);
+
+        if (stats.softWarning) {
+          elWarnText.textContent = 'Storage is at ' + formatBytes(stats.bytes) + ' (over 3.5 MB soft limit). Export a JSON backup soon.';
+          elWarnBanner.hidden = false;
+        } else {
+          elWarnBanner.hidden = true;
+        }
+
+        if (stats.error) {
+          elErrText.textContent = stats.error;
+          elErrBanner.hidden = false;
+        } else {
+          elErrBanner.hidden = true;
+        }
+
+        // Update active tab buttons
+        const btns = elTabNav.querySelectorAll('.tab-btn');
+        for (let i = 0; i < btns.length; i++) {
+          const isAct = btns[i].getAttribute('data-tab') === ui.activeTab;
+          btns[i].classList.toggle('active', isAct);
+          btns[i].setAttribute('aria-selected', String(isAct));
+        }
+      }
+
+      function buildSourceOptionsHtml(selectedVal) {
+        const sources = getUniqueSources();
+        let html = '<option value="ALL"' + (selectedVal === 'ALL' ? ' selected' : '') + '>All Sources (' + state.scraps.length + ')</option>';
+        for (let i = 0; i < sources.length; i++) {
+          const src = sources[i];
+          const count = getFilteredPool(src).length;
+          html += '<option value="' + escapeHtml(src) + '"' + (selectedVal === src ? ' selected' : '') + '>' + escapeHtml(src) + ' (' + count + ')</option>';
+        }
+        return html;
+      }
+
+      function renderDealView(snappedIndices) {
+        if (state.scraps.length === 0) {
+          elMainStage.innerHTML =
+            '<div class="empty-box">' +
+              '<h2>The Table Is Empty</h2>' +
+              '<p>Type a raw line in the capture bar above, or head to Import to drop an entire folder of notes, lyrics, or an Apple Notes dump.</p>' +
+              '<button type="button" class="btn btn-accent" data-action="goto-import">Go to Import</button>' +
+            '</div>';
+          return;
+        }
+
+        const snapSet = new Set(snappedIndices || []);
+        let cardsHtml = '';
+
+        for (let i = 0; i < ui.slots.length; i++) {
+          const slot = ui.slots[i];
+          const scrap = getScrapById(slot.scrapId);
+          const lockedCls = slot.locked ? ' locked' : '';
+          const snapCls = snapSet.has(i) ? ' snap' : '';
+          const sourceLabel = scrap ? (scrap.source || 'manual') : 'empty';
+          const dateLabel = scrap ? formatDate(scrap.createdAt) : '—';
+
+          cardsHtml +=
+            '<article class="scrap-card' + lockedCls + snapCls + '" data-slot="' + i + '" tabindex="0">' +
+              '<div class="card-head">' +
+                '<span>Card 0' + (i + 1) + '</span>' +
+                '<span class="card-source-badge" title="' + escapeHtml(sourceLabel) + '">' + escapeHtml(sourceLabel) + '</span>' +
+              '</div>' +
+              (scrap
+                ? '<div class="card-body">' + escapeHtml(scrap.text) + '</div>'
+                : '<div class="card-body empty">No scrap in this slot for current filter.</div>') +
+              '<div class="card-foot">' +
+                '<span class="card-date">' + escapeHtml(dateLabel) + '</span>' +
+                '<div class="card-actions">' +
+                  '<button type="button" class="mini-btn' + (slot.locked ? ' locked-btn' : '') + '" data-action="toggle-lock" data-slot="' + i + '">' + (slot.locked ? 'Unlock' : 'Lock') + '</button>' +
+                  '<button type="button" class="mini-btn" data-action="reroll-one" data-slot="' + i + '" title="Re-roll this card">&#8635;</button>' +
+                '</div>' +
+              '</div>' +
+            '</article>';
+        }
+
+        elMainStage.innerHTML =
+          '<div class="toolbar-row">' +
+            '<div class="filter-wrap">' +
+              '<label class="filter-label" for="deal-source-filter">Deck:</label>' +
+              '<select id="deal-source-filter" class="select-input">' + buildSourceOptionsHtml(ui.dealFilter) + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<section class="card-tray" aria-label="3-Card Cut-Up Tray">' + cardsHtml + '</section>' +
+          '<div class="deal-controls">' +
+            '<button type="button" class="btn btn-accent" data-action="deal-all">Deal</button>' +
+            '<button type="button" class="btn" data-action="save-combo">Save Combo</button>' +
+            '<button type="button" class="btn" data-action="copy-combo-live">Copy Combo</button>' +
+          '</div>' +
+          '<div class="feedback-line">' +
+            '<span>' + ui.dealFeedback + '</span>' +
+            '<span>Offline &bull; Zero Network</span>' +
+          '</div>';
+      }
+
+      function renderCombosView() {
+        if (state.combos.length === 0) {
+          elMainStage.innerHTML =
+            '<div class="empty-box">' +
+              '<h2>No Saved Combos Yet</h2>' +
+              '<p>Deal cards on the table, lock the ones that collide well, and hit Save Combo to stash pairings here without touching the originals.</p>' +
+              '<button type="button" class="btn btn-accent" data-action="goto-deal">Back to Deal</button>' +
+            '</div>';
+          return;
+        }
+
+        let html = '<div class="list-stack">';
+        for (let i = 0; i < state.combos.length; i++) {
+          const c = state.combos[i];
+          let pieces = '';
+          for (let j = 0; j < c.texts.length; j++) {
+            pieces += '<div class="combo-slot">' + escapeHtml(c.texts[j]) + '</div>';
+          }
+          html +=
+            '<article class="list-card">' +
+              '<div class="combo-grid">' + pieces + '</div>' +
+              '<div class="list-meta-row">' +
+                '<span>Saved ' + escapeHtml(formatDate(c.createdAt)) + '</span>' +
+                '<div class="card-actions">' +
+                  '<button type="button" class="btn btn-sm" data-action="copy-saved-combo" data-id="' + escapeHtml(c.id) + '">Copy</button>' +
+                  '<button type="button" class="btn btn-sm" data-action="delete-combo" data-id="' + escapeHtml(c.id) + '">Delete</button>' +
+                '</div>' +
+              '</div>' +
+            '</article>';
+        }
+        html += '</div>';
+        elMainStage.innerHTML = html;
+      }
+
+      function renderPileView() {
+        const q = ui.pileSearch.trim().toLowerCase();
+        const pool = getFilteredPool(ui.pileFilter);
+        const matches = q
+          ? pool.filter(function (s) {
+              return (
+                s.text.toLowerCase().includes(q) ||
+                (s.source && s.source.toLowerCase().includes(q)) ||
+                (s.file && s.file.toLowerCase().includes(q))
+              );
+            })
+          : pool;
+
+        const visible = matches.slice(0, ui.pileLimit);
+        let rowsHtml = '';
+
+        if (visible.length === 0) {
+          rowsHtml =
+            '<div class="empty-box">' +
+              '<h2>No Matching Scraps</h2>' +
+              '<p>' + (state.scraps.length === 0 ? 'Your pile is empty. Type a line above or import a folder.' : 'Try clearing your search or switching the source filter.') + '</p>' +
+            '</div>';
+        } else {
+          rowsHtml = '<div class="list-stack">';
+          for (let i = 0; i < visible.length; i++) {
+            const s = visible[i];
+            rowsHtml +=
+              '<article class="list-card">' +
+                '<div class="list-text">' + escapeHtml(s.text) + '</div>' +
+                '<div class="list-meta-row">' +
+                  '<div class="list-badges">' +
+                    '<span class="tag-chip">' + escapeHtml(s.source || 'manual') + '</span>' +
+                    (s.file && s.file !== s.source ? '<span>' + escapeHtml(s.file) + '</span>' : '') +
+                    '<span>' + escapeHtml(formatDate(s.createdAt)) + '</span>' +
+                  '</div>' +
+                  '<button type="button" class="btn btn-sm" data-action="delete-scrap" data-id="' + escapeHtml(s.id) + '">Delete</button>' +
+                '</div>' +
+              '</article>';
+          }
+          rowsHtml += '</div>';
+        }
+
+        const remaining = matches.length - visible.length;
+        const loadMoreHtml = remaining > 0
+          ? '<div style="margin-top:12px;"><button type="button" class="btn" data-action="load-more-pile">Load More (' + remaining + ' remaining)</button></div>'
+          : '';
+
+        elMainStage.innerHTML =
+          '<div class="toolbar-row">' +
+            '<div class="filter-wrap">' +
+              '<input id="pile-search-input" class="text-input" type="search" placeholder="Search scraps..." value="' + escapeHtml(ui.pileSearch) + '">' +
+            '</div>' +
+            '<div class="filter-wrap" style="max-width:300px;">' +
+              '<select id="pile-source-filter" class="select-input">' + buildSourceOptionsHtml(ui.pileFilter) + '</select>' +
+            '</div>' +
+          '</div>' +
+          '<div class="hint-text">Showing ' + visible.length + ' of ' + matches.length + ' matching scraps</div>' +
+          rowsHtml +
+          loadMoreHtml;
+      }
+
+      function renderImportView() {
+        let summaryHtml = '';
+        if (ui.lastImportSummary) {
+          const st = ui.lastImportSummary;
+          summaryHtml =
+            '<div class="banner ok" role="status">' +
+              '<span>' +
+                'Scanned <strong>' + st.scanned + '</strong> item(s) &bull; ' +
+                'Imported <strong>' + st.textImported + '</strong> text file(s) &bull; ' +
+                'Skipped <strong>' + st.skipped + '</strong> binary/code/hidden &bull; ' +
+                'Dupes skipped: <strong>' + st.dupes + '</strong> &bull; ' +
+                'Added <strong>' + st.added + '</strong> new scraps.' +
+              '</span>' +
+              '<button type="button" class="btn btn-accent btn-sm" data-action="goto-deal">Deal Now</button>' +
+            '</div>';
+        }
+
+        elMainStage.innerHTML =
+          summaryHtml +
+          '<section class="import-panel">' +
+            '<div class="section-title">1. Upload Folder, Multi-File, or Drag &amp; Drop</div>' +
+            '<div id="drop-zone" class="drop-zone">' +
+              '<p><strong>Drop folders or text files right here</strong></p>' +
+              '<div class="upload-btn-row">' +
+                '<label class="btn btn-accent" for="folder-upload-input">Upload Folder</label>' +
+                '<input id="folder-upload-input" class="file-input-hidden" type="file" webkitdirectory directory multiple>' +
+                '<label class="btn" for="files-upload-input">Upload Files</label>' +
+                '<input id="files-upload-input" class="file-input-hidden" type="file" multiple accept=".txt,.md,.markdown,.lrc,.csv,.json,.rtf">' +
+              '</div>' +
+              '<p class="hint-text">Reads nested subfolders recursively (.txt, .md, .lrc, Apple Notes dumps) and ignores images/binaries/hidden dotfiles. On iPhone Safari, if OS folder selection is restricted, tap "Upload Files" and "Select All" inside your folder.</p>' +
+            '</div>' +
+
+            '<div class="options-box">' +
+              '<div class="section-title">Smart Importer Options</div>' +
+              '<div class="field-stack">' +
+                '<label class="filter-label" for="import-granularity">Split Granularity</label>' +
+                '<select id="import-granularity" class="select-input">' +
+                  '<option value="stanzas"' + (ui.importOptions.granularity === 'stanzas' ? ' selected' : '') + '>By Paragraph / Stanza (default)</option>' +
+                  '<option value="whole"' + (ui.importOptions.granularity === 'whole' ? ' selected' : '') + '>By Whole Note / File</option>' +
+                  '<option value="lines"' + (ui.importOptions.granularity === 'lines' ? ' selected' : '') + '>By Line (best for lyric cut-ups)</option>' +
+                '</select>' +
+              '</div>' +
+              '<label class="check-row">' +
+                '<input type="checkbox" data-imp-opt="skipCode"' + (ui.importOptions.skipCode ? ' checked' : '') + '>' +
+                '<span>Skip HTML / code blocks (&lt;!DOCTYPE, &lt;html, import React, or high code-symbol density)</span>' +
+              '</label>' +
+              '<label class="check-row">' +
+                '<input type="checkbox" data-imp-opt="dedupe"' + (ui.importOptions.dedupe ? ' checked' : '') + '>' +
+                '<span>Deduplicate identical scraps</span>' +
+              '</label>' +
+              '<label class="check-row">' +
+                '<input type="checkbox" data-imp-opt="stitchTitles"' + (ui.importOptions.stitchTitles ? ' checked' : '') + '>' +
+                '<span>Stitch 50-char Apple Notes title splits &amp; preserve original dates</span>' +
+              '</label>' +
+            '</div>' +
+
+            '<div class="field-stack">' +
+              '<label class="section-title" for="paste-raw-area">2. Or Paste Raw Text / Apple Notes Dump</label>' +
+              '<textarea id="paste-raw-area" class="text-area" placeholder="Paste lines, stanzas, or an Apple Notes <<END>> dump here...">' + escapeHtml(ui.pasteText) + '</textarea>' +
+              '<div>' +
+                '<button type="button" class="btn btn-accent" data-action="import-pasted">Import Pasted Text</button>' +
+              '</div>' +
+            '</div>' +
+          '</section>';
+      }
+
+      function renderMainStage(snappedIndices) {
+        if (ui.activeTab === 'deal') renderDealView(snappedIndices);
+        else if (ui.activeTab === 'combos') renderCombosView();
+        else if (ui.activeTab === 'pile') renderPileView();
+        else if (ui.activeTab === 'import') renderImportView();
+      }
+
+      function renderAll() {
+        renderChromeStats();
+        renderMainStage();
+      }
+
+      /* ======================================================================
+         9. EVENT LISTENERS (DELEGATED)
+         ====================================================================== */
+      // Top Capture Bar
+      elCaptureForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const val = elCaptureInput.value.trim();
+        if (!val) return;
+        addManualScrap(val);
+        elCaptureInput.value = '';
+        elCaptureInput.focus();
+      });
+
+      // Toggle Utility Drawer
+      elToggleUtilityBtn.addEventListener('click', function () {
+        ui.utilityOpen = !ui.utilityOpen;
+        ui.clearConfirmArmed = false;
+        elUtilityDrawer.hidden = !ui.utilityOpen;
+        elToggleUtilityBtn.setAttribute('aria-expanded', String(ui.utilityOpen));
+        renderChromeStats();
+      });
+
+      // Utility Drawer Actions
+      elExportJsonBtn.addEventListener('click', function () {
+        Storage.flush();
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'scrap-dealer-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        elUtilMsg.textContent = 'Exported JSON backup.';
+      });
+
+      elImportJsonInput.addEventListener('change', function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function (ev) {
+          try {
+            const parsed = JSON.parse(String(ev.target.result || ''));
+            const err = Storage.validateImport(parsed);
+            if (err) {
+              elUtilMsg.textContent = 'Import rejected: ' + err;
+              return;
+            }
+            state = Storage.migrate(parsed);
+            Storage.writeNow(state);
+            ui.slots.forEach(function (s) { s.scrapId = null; s.locked = false; });
+            dealSlots(false);
+            elUtilMsg.textContent = 'Restored ' + state.scraps.length + ' scraps and ' + state.combos.length + ' combos.';
+            renderAll();
+          } catch (parseErr) {
+            elUtilMsg.textContent = 'Import rejected: invalid JSON.';
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      elClearAllBtn.addEventListener('click', function () {
+        if (!ui.clearConfirmArmed) {
+          ui.clearConfirmArmed = true;
+          renderChromeStats();
+          return;
+        }
+        state.scraps = [];
+        state.combos = [];
+        ui.clearConfirmArmed = false;
+        ui.dealFilter = 'ALL';
+        ui.pileFilter = 'ALL';
+        ui.lastImportSummary = null;
+        ui.slots.forEach(function (s) { s.scrapId = null; s.locked = false; });
+        Storage.writeNow(state);
+        elUtilMsg.textContent = 'All scraps and combos cleared.';
+        renderAll();
+      });
+
+      // 4-Tab Navigation
+      elTabNav.addEventListener('click', function (e) {
+        const btn = e.target.closest('.tab-btn');
+        if (!btn) return;
+        ui.activeTab = btn.getAttribute('data-tab');
+        renderAll();
+      });
+
+      // Main Stage Delegated Clicks
+      elMainStage.addEventListener('click', function (e) {
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+          const action = actionBtn.getAttribute('data-action');
+
+          if (action === 'goto-import') {
+            ui.activeTab = 'import';
+            renderAll();
+            return;
+          }
+          if (action === 'goto-deal') {
+            ui.activeTab = 'deal';
+            dealSlots(true);
+            renderAll();
+            return;
+          }
+          if (action === 'deal-all') {
+            ui.dealFeedback = 'Dealt fresh scraps.';
+            dealSlots(true);
+            return;
+          }
+          if (action === 'toggle-lock') {
+            const idx = parseInt(actionBtn.getAttribute('data-slot'), 10);
+            ui.slots[idx].locked = !ui.slots[idx].locked;
+            ui.dealFeedback = 'Card 0' + (idx + 1) + (ui.slots[idx].locked ? ' locked.' : ' unlocked.');
+            renderMainStage();
+            return;
+          }
+          if (action === 'reroll-one') {
+            const idx = parseInt(actionBtn.getAttribute('data-slot'), 10);
+            ui.dealFeedback = 'Re-rolled Card 0' + (idx + 1) + '.';
+            dealSlots(true, idx);
+            return;
+          }
+          if (action === 'save-combo') {
+            saveCurrentCombo();
+            return;
+          }
+          if (action === 'copy-combo-live') {
+            copyCurrentCombo();
+            return;
+          }
+          if (action === 'copy-saved-combo') {
+            const id = actionBtn.getAttribute('data-id');
+            const combo = state.combos.find(function (c) { return c.id === id; });
+            if (combo) {
+              copyText(combo.texts.join('\n\n---\n\n')).then(function () {
+                actionBtn.textContent = 'Copied!';
+                setTimeout(function () { actionBtn.textContent = 'Copy'; }, 1000);
+              });
+            }
+            return;
+          }
+          if (action === 'delete-combo') {
+            const id = actionBtn.getAttribute('data-id');
+            state.combos = state.combos.filter(function (c) { return c.id !== id; });
+            Storage.scheduleWrite(state);
+            renderAll();
+            return;
+          }
+          if (action === 'delete-scrap') {
+            const id = actionBtn.getAttribute('data-id');
+            state.scraps = state.scraps.filter(function (s) { return s.id !== id; });
+            ui.slots.forEach(function (sl) {
+              if (sl.scrapId === id) {
+                sl.scrapId = null;
+                sl.locked = false;
+              }
+            });
+            Storage.scheduleWrite(state);
+            renderAll();
+            return;
+          }
+          if (action === 'load-more-pile') {
+            ui.pileLimit += PAGE_SIZE;
+            renderMainStage();
+            return;
+          }
+          if (action === 'import-pasted') {
+            const raw = ui.pasteText.trim();
+            if (!raw) return;
+            const existing = new Set();
+            if (ui.importOptions.dedupe) {
+              state.scraps.forEach(function (s) { existing.add(s.text); });
+            }
+            const parsed = parseRawContentToScraps(
+              raw,
+              { source: 'pasted', file: 'pasted', fallbackDate: new Date().toISOString() },
+              ui.importOptions
+            );
+            let dupes = 0;
+            const added = [];
+            parsed.scraps.forEach(function (c) {
+              if (ui.importOptions.dedupe && existing.has(c.text)) {
+                dupes++;
+                return;
+              }
+              existing.add(c.text);
+              added.push({
+                id: uid(),
+                text: c.text,
+                source: c.source,
+                file: c.file,
+                createdAt: c.createdAt
+              });
+            });
+            if (added.length > 0) {
+              state.scraps = added.concat(state.scraps);
+              Storage.writeNow(state);
+              dealSlots(false);
+            }
+            ui.pasteText = '';
+            ui.lastImportSummary = {
+              scanned: 1,
+              textImported: added.length > 0 ? 1 : 0,
+              skipped: parsed.skippedCode,
+              dupes: dupes,
+              added: added.length
+            };
+            renderAll();
+            return;
+          }
+        }
+
+        // Tapping a card body locks/unlocks it
+        const card = e.target.closest('.scrap-card');
+        if (card) {
+          const idx = parseInt(card.getAttribute('data-slot'), 10);
+          ui.slots[idx].locked = !ui.slots[idx].locked;
+          ui.dealFeedback = 'Card 0' + (idx + 1) + (ui.slots[idx].locked ? ' locked.' : ' unlocked.');
+          renderMainStage();
+        }
+      });
+
+      // Main Stage Delegated Change & Input Events
+      elMainStage.addEventListener('change', function (e) {
+        if (e.target.id === 'deal-source-filter') {
+          ui.dealFilter = e.target.value;
+          dealSlots(true);
+          return;
+        }
+        if (e.target.id === 'pile-source-filter') {
+          ui.pileFilter = e.target.value;
+          ui.pileLimit = PAGE_SIZE;
+          renderMainStage();
+          return;
+        }
+        if (e.target.id === 'import-granularity') {
+          ui.importOptions.granularity = e.target.value;
+          return;
+        }
+        const optKey = e.target.getAttribute('data-imp-opt');
+        if (optKey) {
+          ui.importOptions[optKey] = e.target.checked;
+          return;
+        }
+        if (e.target.id === 'folder-upload-input' || e.target.id === 'files-upload-input') {
+          const files = Array.from(e.target.files || []);
+          if (files.length === 0) return;
+          const items = files.map(function (f) {
+            return { file: f, relPath: f.webkitRelativePath || f.name };
+          });
+          ingestFileList(items);
+          e.target.value = '';
+        }
+      });
+
+      elMainStage.addEventListener('input', function (e) {
+        if (e.target.id === 'pile-search-input') {
+          ui.pileSearch = e.target.value;
+          ui.pileLimit = PAGE_SIZE;
+          const pos = e.target.selectionStart;
+          renderMainStage();
+          const next = document.getElementById('pile-search-input');
+          if (next) {
+            next.focus();
+            if (typeof pos === 'number') next.setSelectionRange(pos, pos);
+          }
+        } else if (e.target.id === 'paste-raw-area') {
+          ui.pasteText = e.target.value;
+        }
+      });
+
+      // Drag & Drop Recursive Folder / File Support
+      elMainStage.addEventListener('dragover', function (e) {
+        const dz = e.target.closest('#drop-zone');
+        if (!dz) return;
+        e.preventDefault();
+        dz.classList.add('dragover');
+      });
+
+      elMainStage.addEventListener('dragleave', function (e) {
+        const dz = e.target.closest('#drop-zone');
+        if (!dz) return;
+        dz.classList.remove('dragover');
+      });
+
+      elMainStage.addEventListener('drop', async function (e) {
+        const dz = e.target.closest('#drop-zone');
+        if (!dz) return;
+        e.preventDefault();
+        dz.classList.remove('dragover');
+
+        const dt = e.dataTransfer;
+        if (!dt) return;
+
+        // Prefer webkitGetAsEntry for recursive folder drops
+        if (dt.items && dt.items.length > 0 && typeof dt.items[0].webkitGetAsEntry === 'function') {
+          const promises = [];
+          for (let i = 0; i < dt.items.length; i++) {
+            const entry = dt.items[i].webkitGetAsEntry();
+            if (entry) promises.push(collectEntriesRecursively(entry, ''));
+          }
+          const nested = await Promise.all(promises);
+          const flat = [];
+          for (let i = 0; i < nested.length; i++) {
+            for (let j = 0; j < nested[i].length; j++) {
+              flat.push(nested[i][j]);
+            }
+          }
+          if (flat.length > 0) ingestFileList(flat);
+        } else if (dt.files && dt.files.length > 0) {
+          const items = Array.from(dt.files).map(function (f) {
+            return { file: f, relPath: f.webkitRelativePath || f.name };
+          });
+          ingestFileList(items);
+        }
+      });
+
+      // Spacebar to Deal when on Deal tab and not typing
+      document.addEventListener('keydown', function (e) {
+        if (ui.activeTab !== 'deal') return;
+        if (e.code !== 'Space' && e.key !== ' ') return;
+        const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button') return;
+        e.preventDefault();
+        ui.dealFeedback = 'Dealt fresh scraps.';
+        dealSlots(true);
+      });
+
+      // Flush debounced writes on tab hide/close
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'hidden') Storage.flush();
+      });
+      window.addEventListener('pagehide', function () {
+        Storage.flush();
+      });
+
+      /* ======================================================================
+         10. BOOT
+         ====================================================================== */
+      if (/\/tools\/[^/]+\//.test(window.location.pathname)) {
+        document.getElementById('pocket-nav').hidden = false;
+        document.getElementById('pocket-refresh').addEventListener('click', function () {
+          window.location.reload();
+        });
+      }
+
+      dealSlots(false);
+      renderAll();
+    })();
+  </script>
+</body>
+</html>
