@@ -1428,6 +1428,7 @@
           state.scraps = newlyAdded.concat(state.scraps);
           Storage.writeNow(state);
           stats.added = newlyAdded.length;
+          ui.dealFeedback = 'Loaded ' + newlyAdded.length + ' scraps. Tap any card to lock it.';
           // Auto-fill empty deal slots
           dealSlots(false);
         }
@@ -1672,8 +1673,10 @@
           elMainStage.innerHTML =
             '<div class="empty-box">' +
               '<h2>The Table Is Empty</h2>' +
-              '<p>Type a raw line in the capture bar above, or head to Import to drop an entire folder of notes, lyrics, or an Apple Notes dump.</p>' +
-              '<button type="button" class="btn btn-accent" data-action="goto-import">Go to Import</button>' +
+              '<p>Load your notes file once and it stays on this device. Or type a raw line in the capture bar above.</p>' +
+              '<label class="btn btn-accent" for="files-upload-input">Load Notes File</label>' +
+              '<input id="files-upload-input" class="file-input-hidden" type="file" multiple accept=".txt,.md,.markdown,.lrc,.csv,.json,.rtf">' +
+              '<button type="button" class="btn btn-sm" data-action="goto-import">More Import Options</button>' +
             '</div>';
           return;
         }
