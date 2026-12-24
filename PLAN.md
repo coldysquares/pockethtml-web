@@ -28,6 +28,8 @@ Working plan for making Nick's apps one place he can open from his phone, with p
 
 - 2026-12-24: Scrap Dealer added as a hosted tool (pocket_scrap_dealer, MUSIC folder). It stays one self-contained file and keeps its pile in localStorage (`scrap_dealer:state:v1`), so a copy already used in the editor preview on the same phone shares its notes. Notes from anywhere else come across with Utility > Export JSON, then Import JSON, which replaces the pile.
 
+- 2026-12-24: Scrap Dealer 1.1 adds Shred, inspired by the Verbasizer (David Bowie's 1995 cut-up program): it cuts the dealt scraps into opening, middle and ending pieces and recombines them. Uses only words from the scraps and never changes them. Kept lines go to Combos.
+
 ## Offline survey (2026-11-07, from the live pages)
 - Have a service worker: PocketPDF, PocketMP3, Aether Alchemist, Systems & Chaos Lab, Rhinoceros. Only PocketPDF and PocketMP3 are marked offline so far; the other three need a check.
 - No service worker (need signal): Pitchback, Tabbycat, Local Songbook, Slopscore Lab, TED LAB, Wollohy Playground, Wollohy archive, Clip Studio, Local Tools, Wiki Constellation, Astrograph, GUVs, Saperli Popette, STATERoom, NickOS, Packet Now, Task Keeper.
