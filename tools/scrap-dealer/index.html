@@ -599,19 +599,50 @@
 
     .deal-controls {
       display: grid;
-      grid-template-columns: 1fr;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
     }
 
     @media (min-width: 600px) {
       .deal-controls {
-        grid-template-columns: 1.5fr 1fr 1fr;
+        grid-template-columns: 1.5fr 1fr 1fr 1fr;
       }
     }
 
     .deal-controls .btn {
       min-height: 54px;
       font-size: 0.92rem;
+    }
+
+    .shred-panel {
+      background: var(--paper);
+      border: var(--border);
+      box-shadow: var(--shadow);
+      scroll-margin-bottom: 16px;
+    }
+
+    .shred-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px;
+      border-bottom: 1.5px dashed var(--line);
+    }
+
+    .shred-line:last-child {
+      border-bottom: 0;
+    }
+
+    .shred-text {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .shred-line .mini-btn {
+      min-height: 44px;
+      min-width: 60px;
+      flex-shrink: 0;
     }
 
     .feedback-line {
@@ -911,6 +942,8 @@
       const MAX_QUOTA_BYTES = 5 * 1024 * 1024;   // 5 MB display ceiling
       const WRITE_DEBOUNCE_MS = 300;
       const PAGE_SIZE = 50;
+      const SHRED_LINES = 4;
+      const SHRED_ROW_WORDS = 12; // longer unpunctuated runs are cut into rows this size
 
       const ALLOWED_TEXT_EXTS = new Set([
         'txt', 'md', 'markdown', 'lrc', 'csv', 'json', 'rtf', 'text', 'log'
@@ -1460,6 +1493,7 @@
           { scrapId: null, locked: false },
           { scrapId: null, locked: false }
         ],
+        shreds: [], // [{ text, kept }] cut from the dealt scraps; never written back to them
         dealFeedback: 'Tap any card to lock it. Press Space to deal.',
         importOptions: {
           granularity: 'stanzas',
@@ -1531,6 +1565,7 @@
       function dealSlots(triggerSnap, singleIndex) {
         const pool = getFilteredPool(ui.dealFilter);
         const used = new Set();
+        ui.shreds = [];
 
         for (let i = 0; i < ui.slots.length; i++) {
           const valid = ui.slots[i].scrapId && getScrapById(ui.slots[i].scrapId);
@@ -1602,6 +1637,107 @@
         });
         Storage.scheduleWrite(state);
         ui.dealFeedback = '<strong>Saved ' + texts.length + '-card combo!</strong>';
+        renderAll();
+      }
+
+      /* Shred: after the Verbasizer, the cut-up program David Bowie used in 1995.
+         Each sentence is a row, cut into three columns. A new line takes its
+         opening, middle and ending from different rows, so every word is the
+         writer's own and the original scraps are never changed. */
+      function splitIntoRows(text) {
+        const rows = [];
+        text.replace(/([.!?]["')\]]*)\s+/g, '$1\n').split(/\n+/).forEach(function (sentence) {
+          const words = sentence.trim().split(/\s+/).filter(Boolean);
+          for (let i = 0; i < words.length; i += SHRED_ROW_WORDS) {
+            rows.push(words.slice(i, i + SHRED_ROW_WORDS));
+          }
+        });
+        return rows;
+      }
+
+      function cutIntoColumns(words) {
+        const n = words.length;
+        if (n < 3) {
+          // Too short to cut: the whole row lands in one random column.
+          const cols = ['', '', ''];
+          cols[Math.floor(Math.random() * 3)] = words.join(' ');
+          return cols;
+        }
+        const first = 1 + Math.floor(Math.random() * Math.min(n - 2, Math.ceil(n / 2)));
+        const second = first + 1 + Math.floor(Math.random() * (n - first - 1));
+        return [words.slice(0, first), words.slice(first, second), words.slice(second)].map(function (part) {
+          return part.join(' ');
+        });
+      }
+
+      function shredTexts(texts) {
+        const columns = [[], [], []];
+        let rowId = 0;
+        texts.forEach(function (text, scrapIndex) {
+          splitIntoRows(text).forEach(function (words) {
+            cutIntoColumns(words).forEach(function (part, col) {
+              if (part) columns[col].push({ text: part, scrap: scrapIndex, row: rowId, used: false });
+            });
+            rowId++;
+          });
+        });
+
+        const originals = texts.map(function (text) { return text.split(/\s+/).join(' '); });
+        const lines = [];
+        for (let i = 0; i < SHRED_LINES; i++) {
+          const picked = [];
+          columns.forEach(function (column) {
+            // Never two pieces of the same row, which could rebuild the original.
+            let options = column.filter(function (c) {
+              return !picked.some(function (p) { return p.row === c.row; });
+            });
+            // Then prefer a scrap this line has not used, then a piece no line has used.
+            [
+              function (c) { return !picked.some(function (p) { return p.scrap === c.scrap; }); },
+              function (c) { return !c.used; }
+            ].forEach(function (prefer) {
+              const better = options.filter(prefer);
+              if (better.length > 0) options = better;
+            });
+            if (options.length > 0) picked.push(options[Math.floor(Math.random() * options.length)]);
+          });
+          if (picked.length < 2) continue;
+          const line = picked.map(function (p) { return p.text; }).join(' ');
+          if (lines.indexOf(line) !== -1) continue;
+          if (originals.some(function (text) { return text.includes(line); })) continue;
+          picked.forEach(function (p) { p.used = true; });
+          lines.push(line);
+        }
+        return lines;
+      }
+
+      function shredTable() {
+        const texts = [];
+        for (let i = 0; i < ui.slots.length; i++) {
+          const s = getScrapById(ui.slots[i].scrapId);
+          // A tiny pile can deal the same scrap twice; count it once.
+          if (s && texts.indexOf(s.text) === -1) texts.push(s.text);
+        }
+        ui.shreds = shredTexts(texts).map(function (text) { return { text: text, kept: false }; });
+        ui.dealFeedback = ui.shreds.length > 0
+          ? 'Shredded. Keep a line or shred again.'
+          : 'Not enough on the table to shred. Deal more scraps.';
+        renderMainStage();
+        const panel = document.getElementById('shred-panel');
+        if (panel) panel.scrollIntoView({ block: 'nearest' });
+      }
+
+      function keepShred(index) {
+        const shred = ui.shreds[index];
+        if (!shred || shred.kept) return;
+        shred.kept = true;
+        state.combos.unshift({
+          id: uid(),
+          texts: [shred.text],
+          createdAt: new Date().toISOString()
+        });
+        Storage.scheduleWrite(state);
+        ui.dealFeedback = '<strong>Kept. It is in Combos.</strong>';
         renderAll();
       }
 
@@ -1716,6 +1852,20 @@
             '</article>';
         }
 
+        let shredHtml = '';
+        if (ui.shreds.length > 0) {
+          shredHtml = '<section id="shred-panel" class="shred-panel" aria-label="Shredded lines">';
+          for (let i = 0; i < ui.shreds.length; i++) {
+            const shred = ui.shreds[i];
+            shredHtml +=
+              '<div class="shred-line">' +
+                '<span class="shred-text">' + escapeHtml(shred.text) + '</span>' +
+                '<button type="button" class="mini-btn' + (shred.kept ? ' locked-btn' : '') + '" data-action="keep-shred" data-index="' + i + '"' + (shred.kept ? ' disabled' : '') + '>' + (shred.kept ? 'Kept' : 'Keep') + '</button>' +
+              '</div>';
+          }
+          shredHtml += '</section>';
+        }
+
         elMainStage.innerHTML =
           '<div class="toolbar-row">' +
             '<div class="filter-wrap">' +
@@ -1726,9 +1876,11 @@
           '<section class="card-tray" aria-label="3-Card Cut-Up Tray">' + cardsHtml + '</section>' +
           '<div class="deal-controls">' +
             '<button type="button" class="btn btn-accent" data-action="deal-all">Deal</button>' +
+            '<button type="button" class="btn" data-action="shred">Shred</button>' +
             '<button type="button" class="btn" data-action="save-combo">Save Combo</button>' +
             '<button type="button" class="btn" data-action="copy-combo-live">Copy Combo</button>' +
           '</div>' +
+          shredHtml +
           '<div class="feedback-line">' +
             '<span>' + ui.dealFeedback + '</span>' +
             '<span>Offline &bull; Zero Network</span>' +
@@ -2031,6 +2183,14 @@
             const idx = parseInt(actionBtn.getAttribute('data-slot'), 10);
             ui.dealFeedback = 'Re-rolled Card 0' + (idx + 1) + '.';
             dealSlots(true, idx);
+            return;
+          }
+          if (action === 'shred') {
+            shredTable();
+            return;
+          }
+          if (action === 'keep-shred') {
+            keepShred(parseInt(actionBtn.getAttribute('data-index'), 10));
             return;
           }
           if (action === 'save-combo') {
