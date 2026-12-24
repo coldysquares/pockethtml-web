@@ -34,6 +34,8 @@ Working plan for making Nick's apps one place he can open from his phone, with p
 
 - 2026-12-24: Pocket Jam 1.0.1. On iPhone every button could go dead: the first press waited on `AudioContext.resume()`, which iOS leaves pending unless a finished tap asks for it, and every later button waited on that same promise. Rule for any tool with sound: never await `resume()`; call it from `touchend` or `click` and carry on. Load, Play and Dream Bed moved to the top, and the message line stays in view.
 
+- 2026-12-24: Pocket Jam 1.1. Nick couldn't work out how to use it, so the screen now runs in order (pick a song, play along, bend it, save it) with plain labels, real chord names, a Clear button instead of a hidden long press, and a key picker for when the detected key is wrong. Loop it starts playback by itself.
+
 ## Offline survey (2026-11-07, from the live pages)
 - Have a service worker: PocketPDF, PocketMP3, Aether Alchemist, Systems & Chaos Lab, Rhinoceros. Only PocketPDF and PocketMP3 are marked offline so far; the other three need a check.
 - No service worker (need signal): Pitchback, Tabbycat, Local Songbook, Slopscore Lab, TED LAB, Wollohy Playground, Wollohy archive, Clip Studio, Local Tools, Wiki Constellation, Astrograph, GUVs, Saperli Popette, STATERoom, NickOS, Packet Now, Task Keeper.
