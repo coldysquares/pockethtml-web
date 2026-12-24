@@ -439,11 +439,14 @@ const band = {
         o.connect(lp); o.start(style === 'strum' ? t + k * 0.028 : t); oscs.push(o);
       }
     });
-    this.voices.set(id, { out, oscs, lp });
+    this.voices.set(id, { out, oscs, lp, t, atk, level });
   },
   padOff(id, t, rel = 0.9) {
     const v = this.voices.get(id); if (!v) return; this.voices.delete(id);
-    v.out.gain.cancelScheduledValues(t); v.out.gain.setTargetAtTime(0, t, rel / 4);
+    v.out.gain.cancelScheduledValues(t);
+    // Let go mid fade-in: carry on from the level reached. Cancelling alone drops it to silence.
+    if (t < v.t + v.atk) v.out.gain.linearRampToValueAtTime(v.level * Math.max(0, t - v.t) / v.atk, t);
+    v.out.gain.setTargetAtTime(0, t, rel / 4);
     for (const o of v.oscs) o.stop(t + rel + 0.1);
   },
   bassNote(m, t, len, vel = 0.9) {
@@ -513,7 +516,7 @@ function keysScale() {
 const clock = { t0: 0, step: 0, next: 0, running: false, timer: 0 };
 const stepDur = () => 60 / st.bpm / 4;
 const loopers = {};
-for (const k of ['chords', 'drums', 'keys']) loopers[k] = { events: [], len: 0, state: 'empty', recStart: 0, pass: 0, startStep: 0 };
+for (const k of ['chords', 'drums', 'keys']) loopers[k] = { events: [], len: 0, state: 'empty', recEnd: 0, startStep: 0, open: new Set() };
 let liveChord = null, loopChord = null;
 const heldDeg = new Set();
 
@@ -526,8 +529,13 @@ function startClock() {
   clock.timer = setInterval(tick, 25); tick();
 }
 function stopClock() {
+  for (const k in loopers) {
+    const L = loopers[k];
+    if (L.state === 'recording') finishRec(k, true);
+    if (L.state === 'armed') L.state = L.events.length ? 'playing' : 'empty';
+    L.startStep = 0; for (const e of L.events) e.from = 0;
+  }
   clock.running = false; clearInterval(clock.timer);
-  for (const k in loopers) if (loopers[k].state === 'recording' || loopers[k].state === 'armed') loopers[k].state = loopers[k].events.length ? 'playing' : 'empty';
   for (const id of [...band.voices.keys()]) band.padOff(id, st.ctx.currentTime, 0.3);
   loopChord = null; refreshRec();
 }
@@ -535,30 +543,28 @@ function stopClock() {
 function tick() {
   const c = st.ctx, ahead = c.currentTime + 0.12;
   while (clock.running && stepTime(clock.next) < ahead) { runStep(clock.next); clock.next++; }
+  for (const k in loopers) if (loopers[k].state === 'recording') { if (nowStep() >= loopers[k].recEnd) finishRec(k); else showLeft(k); }
 }
 
 function swingT(s) { const sw = +$('swing').value; return stepTime(s) + (s % 2 ? sw * stepDur() * 0.5 : 0); }
 
 function runStep(s) {
-  const t = stepTime(s), bar = 16;
+  const t = stepTime(s);
+  let released = false;
   for (const k in loopers) {
     const L = loopers[k];
-    if (L.state === 'armed' && s % bar === 0) { L.state = 'recording'; L.startStep = s; if (!L.len) L.len = st.loopBars * 16; L.recEnd = s + L.len; refreshRec(); say('Play now. It\'s listening.'); }
-    if (L.state === 'recording' && s >= L.recEnd) {
-      if (k === 'chords') { const on = new Set(); for (const e of L.events) { if (e.on) on.add(e.deg); else on.delete(e.deg); } for (const d of on) if (!heldDeg.has(d)) L.events.push({ step: L.len - 1, on: false, deg: d }); }
-      L.state = L.events.length ? 'playing' : 'empty'; if (!L.events.length) L.len = 0; refreshRec();
-      say(L.events.length ? 'Your ' + LAYER[k] + ' are looping. Add another layer, or play over it.' : 'Didn\'t catch anything. Tap Loop it to try again.');
-    }
-    if ((L.state === 'playing' || L.state === 'recording') && L.len && !band.muted[k]) {
-      const pos = ((s - L.startStep) % L.len + L.len) % L.len, pass = Math.floor((s - L.startStep) / L.len);
-      for (const e of L.events) {
-        if (e.step !== pos || e.skip === pass) continue;
-        if (k === 'chords') {
-          if (e.on) { band.pad('L' + e.deg, chordNotes(e.deg), $('chordStyle').value, t, 0.7); loopChord = e.deg; light(e.deg, true, true); }
-          else { band.padOff('L' + e.deg, t); if (loopChord === e.deg) loopChord = null; light(e.deg, false, true); }
-        } else if (k === 'drums') band.drum(e.kind, swingT(s), e.vel);
-        else band.pluck(e.note, swingT(s), e.vel);
-      }
+    if (!L.events.length || band.muted[k]) continue;
+    const pos = ((s - L.startStep) % L.len + L.len) % L.len;
+    for (const e of L.events) {
+      if (e.step !== pos || s < e.from) continue;
+      const at = t + e.frac * stepDur();
+      if (k === 'chords') {
+        if (e.on) {
+          if (e.key !== keyTag()) { e.key = keyTag(); e.notes = chordNotes(e.deg); }
+          band.pad('L' + e.deg, e.notes, $('chordStyle').value, at, 0.85); loopChord = e.deg; released = false; light(e.deg, true, true);
+        } else { band.padOff('L' + e.deg, at); if (loopChord === e.deg) released = true; light(e.deg, false, true); }
+      } else if (k === 'drums') band.drum(e.kind, swingT(s), e.vel);
+      else band.pluck(e.note, at, e.vel);
     }
   }
   if ($('chordStyle').value === 'pulse' && s % 2 === 0) {
@@ -570,29 +576,52 @@ function runStep(s) {
     const hit = pat.find(p => p[0] === i);
     if (hit) band.bassNote(chordRoot(cd) + (hit[2] || 0), swingT(s), stepDur() * hit[1], hit[3] || 0.9);
   }
+  if (released) loopChord = null;
   if (s % 4 === 0) beatFlash = performance.now() + 80;
 }
 
-function record(k, ev) {
-  const L = loopers[k];
-  if (L.state !== 'recording') return;
-  const fs = nowStep(), q = Math.round(fs), pos = ((q - L.startStep) % L.len + L.len) % L.len, pass = Math.floor((q - L.startStep) / L.len);
-  ev.step = pos;
-  if (q >= clock.next) ev.skip = pass;
-  L.events.push(ev);
-}
-
 const LAYER = { chords: 'chords', drums: 'drums', keys: 'notes', bass: 'bass' };
+const keyTag = () => st.key + (st.minor ? 'm' : '');
+const bars = n => n + (n === 1 ? ' bar' : ' bars');
+// Listening starts on the first note and lasts one loop length, so each note comes back exactly one loop after it was played.
+// Chords and notes keep their real timing. Drums snap to the nearest step.
+function record(k, ev) {
+  const L = loopers[k], on = ev.on !== false;
+  if (!clock.running || (L.state !== 'recording' && !(L.state === 'armed' && on))) return;
+  let at = Math.max(0, nowStep()); if (k === 'drums') at = Math.round(at);
+  if (L.state === 'armed') {
+    if (!L.events.length) { L.len = st.loopBars * 16; L.startStep = Math.floor(at / 16) * 16; }
+    L.state = 'recording'; L.recEnd = at + L.len; L.open.clear(); refreshRec(); showLeft(k); say('Listening. Keep playing for ' + bars(L.len / 16) + '.');
+  } else if (on && at > L.recEnd - 0.5) return; // already the first note coming round again
+  if (k === 'chords') { if (on) L.open.add(ev.deg); else if (!L.open.delete(ev.deg)) return; }
+  putEvent(L, ev, at);
+}
+function putEvent(L, ev, at) {
+  const pos = ((at - L.startStep) % L.len + L.len) % L.len;
+  ev.step = Math.floor(pos); ev.frac = pos - ev.step; ev.from = Math.floor(at) + L.len;
+  L.events.push(ev);
+  L.events.sort((a, b) => a.step - b.step || a.frac - b.frac);
+}
+function finishRec(k, quiet) {
+  const L = loopers[k], end = Math.min(nowStep(), L.recEnd) - 0.05;
+  for (const deg of L.open) putEvent(L, { on: false, deg }, end); // still held: let go just before it comes round
+  L.open.clear(); L.state = L.events.length ? 'playing' : 'empty'; refreshRec();
+  if (!quiet) say('Your ' + LAYER[k] + ' are looping. Add more, or play over it.');
+}
+function showLeft(k) {
+  const b = document.querySelector('[data-rec="' + k + '"]'), txt = 'Listening ' + Math.max(1, Math.ceil((loopers[k].recEnd - nowStep()) / 4));
+  if (b.textContent !== txt) b.textContent = txt;
+}
 function armRec(k) {
   const L = loopers[k];
   if (!clock.running) setPlay(true);
-  if (L.state === 'recording') { L.recEnd = Math.ceil(nowStep() / 16) * 16; return; }
-  if (L.state === 'playing') { L.state = 'recording'; L.recEnd = clock.next + (L.len - (((clock.next - L.startStep) % L.len) + L.len) % L.len); refreshRec(); return; }
-  L.len = st.loopBars * 16; L.events = []; L.state = 'armed'; refreshRec();
-  say('Get ready. It starts listening on the next bar.');
+  if (L.state === 'recording') { finishRec(k); return; }
+  if (L.state === 'armed') { L.state = L.events.length ? 'playing' : 'empty'; refreshRec(); say('Okay, not looping that.'); return; }
+  L.state = 'armed'; refreshRec();
+  say('Play now. I start on your first note, then repeat ' + bars(L.events.length ? L.len / 16 : st.loopBars) + '.');
 }
 function clearRec(k) {
-  const L = loopers[k]; L.events = []; L.state = 'empty'; L.len = 0;
+  const L = loopers[k]; L.events = []; L.open.clear(); L.state = 'empty'; L.len = 0;
   if (k === 'chords') { for (let d = 0; d < 7; d++) { band.padOff('L' + d, st.ctx ? st.ctx.currentTime : 0); light(d, false, true); } loopChord = null; }
   refreshRec(); say('Cleared your ' + LAYER[k] + ' loop.');
 }
@@ -600,7 +629,7 @@ function refreshRec() {
   document.querySelectorAll('[data-rec]').forEach(b => {
     const L = loopers[b.dataset.rec];
     b.classList.toggle('armed', L.state === 'armed'); b.classList.toggle('recording', L.state === 'recording');
-    b.textContent = L.state === 'armed' ? 'Get ready' : L.state === 'recording' ? 'Listening' : L.state === 'playing' ? 'Add more' : 'Loop it';
+    b.textContent = L.state === 'armed' ? 'Play now' : L.state === 'recording' ? 'Listening' : L.state === 'playing' ? 'Add more' : 'Loop it';
   });
   document.querySelectorAll('#tabs button').forEach(b => { const L = loopers[b.dataset.t]; b.classList.toggle('has', !!(L && L.events.length)); b.classList.toggle('muted', !!band.muted[b.dataset.t]); });
 }
@@ -853,8 +882,9 @@ function buildChords() {
     el.addEventListener('pointerdown', e => {
       e.preventDefault(); if (!awake()) return; grab(el, e);
       heldDeg.add(d); liveChord = d; light(d, true);
-      band.pad('P' + d, chordNotes(d), $('chordStyle').value, st.ctx.currentTime, 0.85);
-      record('chords', { on: true, deg: d });
+      const notes = chordNotes(d);
+      band.pad('P' + d, notes, $('chordStyle').value, st.ctx.currentTime, 0.85);
+      record('chords', { on: true, deg: d, notes, key: keyTag() });
     });
     const up = () => {
       if (!heldDeg.has(d)) return; heldDeg.delete(d); light(d, false);
@@ -921,10 +951,10 @@ strip.addEventListener('pointerup', stripUp); strip.addEventListener('pointercan
 
 /* ================= tabs, rec, mute ================= */
 const HOW = {
-  chords: 'Hold a chord to hear it. Tap Loop it and what you play next will repeat.',
+  chords: 'Hold a chord to hear it. To loop: tap Loop it, then play.',
   bass: 'Pick a style. The bass plays under whatever chord you hold or loop.',
-  drums: 'Tap the drums. Tap Loop it and your beat will repeat, tidied up to the tempo.',
-  keys: 'Tap or slide your finger. Every note here fits the key.'
+  drums: 'Tap the drums. To loop: tap Loop it, then play. Your beat gets tidied up to the tempo.',
+  keys: 'Tap or slide your finger. To loop: tap Loop it, then play.'
 };
 function showHow(t) { $('how').textContent = HOW[t]; $('loopSetting').hidden = t === 'bass'; $('loopSetting').style.display = t === 'bass' ? 'none' : ''; }
 showHow('chords');
