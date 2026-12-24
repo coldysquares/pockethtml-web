@@ -609,6 +609,15 @@
       }
     }
 
+    .time-machine-btn {
+      min-height: 44px;
+    }
+
+    .time-machine-btn[aria-pressed="true"] {
+      background: var(--ink);
+      color: var(--paper);
+    }
+
     .deal-controls .btn {
       min-height: 54px;
       font-size: 0.92rem;
@@ -973,6 +982,15 @@
         if (bytes < 1024) return bytes + ' B';
         if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
         return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+      }
+
+      // Apple Notes dates like "Mar 4, 2019 at 9:41 PM" do not parse as a Date, so read the year from the text.
+      function yearOf(scrap) {
+        const raw = String(scrap.createdAt || '');
+        const d = new Date(raw);
+        if (!Number.isNaN(d.getTime())) return d.getFullYear();
+        const found = raw.match(/\b(?:19|20)\d{2}\b/);
+        return found ? Number(found[0]) : null;
       }
 
       function formatDate(isoOrStr) {
@@ -1562,9 +1580,30 @@
         return list[Math.floor(Math.random() * list.length)];
       }
 
+      // Time Machine: pick a year no other card is using, then a scrap from it.
+      // Years are weighted by the square root of their size: a thin year still turns up,
+      // but its one or two scraps do not repeat in every other deal.
+      function pickFromAnotherYear(pool, excludeIds, usedYears) {
+        const byYear = new Map();
+        pool.forEach(function (s) {
+          const year = yearOf(s);
+          if (year === null || usedYears.has(year) || excludeIds.has(s.id)) return;
+          if (!byYear.has(year)) byYear.set(year, []);
+          byYear.get(year).push(s);
+        });
+        if (byYear.size === 0) return null;
+        const groups = Array.from(byYear.values());
+        let roll = Math.random() * groups.reduce(function (sum, g) { return sum + Math.sqrt(g.length); }, 0);
+        const group = groups.find(function (g) { return (roll -= Math.sqrt(g.length)) < 0; }) || groups[groups.length - 1];
+        return pickRandomFromPool(group, excludeIds);
+      }
+
       function dealSlots(triggerSnap, singleIndex) {
         const pool = getFilteredPool(ui.dealFilter);
         const used = new Set();
+        const usedYears = new Set();
+        const timeMachine = state.settings.timeMachine === true;
+        let ranOutOfYears = false;
         ui.shreds = [];
 
         for (let i = 0; i < ui.slots.length; i++) {
@@ -1574,6 +1613,7 @@
           } else if (typeof singleIndex === 'number' && i !== singleIndex && valid) {
             used.add(ui.slots[i].scrapId);
           }
+          if (valid && used.has(valid.id)) usedYears.add(yearOf(valid));
         }
 
         const snapped = [];
@@ -1581,11 +1621,20 @@
           if (typeof singleIndex === 'number' && i !== singleIndex) continue;
           if (typeof singleIndex !== 'number' && ui.slots[i].locked && getScrapById(ui.slots[i].scrapId)) continue;
 
-          const picked = pickRandomFromPool(pool, used);
+          let picked = timeMachine ? pickFromAnotherYear(pool, used, usedYears) : null;
+          if (!picked) {
+            ranOutOfYears = timeMachine && pool.length > 0;
+            picked = pickRandomFromPool(pool, used);
+          }
           ui.slots[i].scrapId = picked ? picked.id : null;
-          if (picked) used.add(picked.id);
+          if (picked) {
+            used.add(picked.id);
+            usedYears.add(yearOf(picked));
+          }
           if (triggerSnap) snapped.push(i);
         }
+
+        if (ranOutOfYears) ui.dealFeedback = 'Not enough different years in this deck.';
 
         if (ui.activeTab === 'deal') {
           renderMainStage(snapped);
@@ -1836,7 +1885,7 @@
           cardsHtml +=
             '<article class="scrap-card' + lockedCls + snapCls + '" data-slot="' + i + '" tabindex="0">' +
               '<div class="card-head">' +
-                '<span>Card 0' + (i + 1) + '</span>' +
+                '<span>' + (state.settings.timeMachine === true && scrap && yearOf(scrap) ? yearOf(scrap) : 'Card 0' + (i + 1)) + '</span>' +
                 '<span class="card-source-badge" title="' + escapeHtml(sourceLabel) + '">' + escapeHtml(sourceLabel) + '</span>' +
               '</div>' +
               (scrap
@@ -1872,6 +1921,7 @@
               '<label class="filter-label" for="deal-source-filter">Deck:</label>' +
               '<select id="deal-source-filter" class="select-input">' + buildSourceOptionsHtml(ui.dealFilter) + '</select>' +
             '</div>' +
+            '<button type="button" class="btn btn-sm time-machine-btn" data-action="time-machine" aria-pressed="' + (state.settings.timeMachine === true) + '">Time Machine</button>' +
           '</div>' +
           '<section class="card-tray" aria-label="3-Card Cut-Up Tray">' + cardsHtml + '</section>' +
           '<div class="deal-controls">' +
@@ -2183,6 +2233,17 @@
             const idx = parseInt(actionBtn.getAttribute('data-slot'), 10);
             ui.dealFeedback = 'Re-rolled Card 0' + (idx + 1) + '.';
             dealSlots(true, idx);
+            return;
+          }
+          if (action === 'time-machine') {
+            state.settings.timeMachine = state.settings.timeMachine !== true;
+            Storage.scheduleWrite(state);
+            ui.dealFeedback = state.settings.timeMachine
+              ? 'Time Machine on. Every card comes from a different year.'
+              : 'Time Machine off.';
+            // Turning it on deals right away; turning it off leaves the table alone.
+            if (state.settings.timeMachine) dealSlots(true);
+            else renderMainStage();
             return;
           }
           if (action === 'shred') {
