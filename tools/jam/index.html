@@ -39,6 +39,18 @@ header{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 </header>
 
 <style>
+.deck{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.deck button{min-height:48px;font-weight:700;padding:0 4px}
+#status{position:sticky;top:env(safe-area-inset-top);z-index:2;font-size:11px;color:var(--a2);background:var(--bg);min-height:27px;padding:6px 0;overflow-wrap:anywhere}
+</style>
+<div class="deck">
+  <button id="loadBtn">LOAD SONG</button>
+  <button id="playBtn">PLAY</button>
+  <button id="bedBtn" title="No song handy? Make a dreamy 16-bar bed to jam on">DREAM BED</button>
+</div>
+<div id="status" role="status">load a finished song, or make a dream bed.</div>
+
+<style>
 #tape{width:100%;height:150px;display:block;border:1px solid var(--d);border-radius:6px;background:#000;touch-action:none}
 </style>
 <canvas id="tape" aria-label="Tape window: drag to scratch, tap a bar to jump there on the next downbeat"></canvas>
@@ -137,31 +149,26 @@ label.l{font-size:10px;color:var(--a2);letter-spacing:1px}
 </section>
 
 <style>
-.transport{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.transport{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .transport button{min-height:48px;font-weight:700}
 .row2{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .row2 .grow{flex:1}
-#status{font-size:11px;color:var(--a2);min-height:15px}
 .kept{display:flex;gap:6px;flex-wrap:wrap}
 .chip{border:1px solid var(--d);border-radius:3px;padding:2px 2px 2px 7px;display:flex;gap:6px;align-items:center;font-size:11px}
 .chip button{min-height:30px;font-size:10px;padding:0 7px}
 #file{display:none}
 </style>
 <div class="transport">
-  <button id="playBtn">PLAY</button>
-  <button id="loadBtn">LOAD SONG</button>
   <button id="keepBtn" title="Save the last 40 seconds of everything you heard">KEEP THAT</button>
   <button id="rollBtn" title="Record until you press it again">ROLL</button>
 </div>
 <div class="row2">
-  <button id="bedBtn" title="No song handy? Make a dreamy 16-bar bed to jam on">DREAM BED</button>
   <label class="l">LOOPS<select id="loopLen"><option value="1">1 bar</option><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
   <span class="grow"></span>
   <select id="palSel" aria-label="Colors"></select>
 </div>
-<div id="status">tap anything to wake the tape. load a finished song, or make a dream bed.</div>
 <div class="kept" id="kept"></div>
-<input id="file" type="file" accept="audio/*,.mp3,.wav,.m4a,.aiff,.flac">
+<input id="file" type="file" accept=".mp3,.m4a,.wav,.aac,.aif,.aiff,.flac,.ogg,.opus,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/aac,audio/flac,audio/ogg">
 </div>
 
 <script>
@@ -362,8 +369,23 @@ function save() { try { localStorage.setItem('wollohy-pocket-jam', JSON.stringif
 
 /* ================= audio boot ================= */
 let send = () => {};
+// iPhone only lets sound start from a finished tap (touchend or click), never from the
+// press itself, and a resume() made anywhere else can stay pending forever. So nothing
+// waits on resume(): the engine is built when the page opens, and every finished tap
+// makes sure sound is running. That also brings it back after a call or the file picker.
+function unlock() {
+  if (!st.ctx || st.ctx.state === 'running') return;
+  try { const p = st.ctx.resume(); if (p) p.catch(() => {}); } catch (e) {}
+}
+for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) document.addEventListener(ev, unlock, true);
+function awake() {
+  if (st.ready) return true;
+  boot(); say('the tape is still waking up. tap again.');
+  return false;
+}
+function grab(el, e) { try { el.setPointerCapture(e.pointerId); } catch (err) {} }
 async function boot() {
-  if (st.ready) { if (st.ctx.state !== 'running') st.ctx.resume(); return; }
+  if (st.ready) return;
   if (st.booting) return st.booting;
   st.booting = (async () => {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) {}
@@ -379,7 +401,7 @@ class TapeProc extends AudioWorkletProcessor {
 }
 registerProcessor('tape-proc', TapeProc);`;
       const url = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
-      await ctx.audioWorklet.addModule(url);
+      await Promise.race([ctx.audioWorklet.addModule(url), new Promise((_, no) => setTimeout(() => no(new Error('worklet timeout')), 4000))]);
       node = new AudioWorkletNode(ctx, 'tape-proc', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2] });
       node.port.onmessage = e => onMsg(e.data);
       send = (m, t) => node.port.postMessage(m, t || []);
@@ -396,11 +418,10 @@ registerProcessor('tape-proc', TapeProc);`;
     st.node = node;
     band.init(ctx, node);
     node.connect(ctx.destination);
-    if (ctx.state !== 'running') await ctx.resume();
     st.ready = true;
-    try { if (navigator.wakeLock) st.wake = await navigator.wakeLock.request('screen'); } catch (e) {}
-    say('tape awake. load a song or make a dream bed.');
+    try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { st.wake = w; }, () => {}); } catch (e) {}
   })();
+  st.booting.catch(() => { st.booting = null; say('sound could not start here. close this page and open it again.'); });
   return st.booting;
 }
 document.addEventListener('visibilitychange', async () => {
@@ -713,15 +734,15 @@ function setSong(L, R, sr, name, info) {
 }
 async function loadFile(file) {
   if (!file) return;
-  await boot();
   say('threading the tape…');
   try {
+    await boot();
     const buf = await st.ctx.decodeAudioData(await file.arrayBuffer());
     const L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L;
     const info = await analyze(L, R, buf.sampleRate);
     if (st.playing) setPlay(false);
     setSong(L, R, buf.sampleRate, file.name.replace(/\.[^.]+$/, ''), info);
-  } catch (e) { say('could not read that file. try an mp3 or wav.'); }
+  } catch (e) { say('could not read ' + file.name + '. try an mp3 or wav.'); }
 }
 async function dreamBed() {
   await boot();
@@ -778,7 +799,8 @@ function jumpToBar(bar) {
   say('jumping to bar ' + (bar + 1) + ' on the downbeat');
 }
 function resync() {
-  if (!st.hasSong || !clock.running) return;
+  if (!st.hasSong) { say(NO_SONG); return; }
+  if (!clock.running) { say('press PLAY first, then RESYNC.'); return; }
   const nb = nextBarTime(), songSec = st.firstBeat + nb.beats * beatSec();
   send({ type: 'jumpAt', sec: songSec % st.songLen, frame: frameAt(nb.time), resetSpeed: true });
   st.warp.x = 0.5; st.warp.latch = false; $('latchBtn').classList.remove('on'); applyWarp();
@@ -786,7 +808,7 @@ function resync() {
 }
 function currentSongBar() { const tel = st.tel; if (!tel) return 0; return Math.floor((tel.pos - st.firstBeat) / (4 * beatSec())); }
 function cycleLock() {
-  if (!st.hasSong) return;
+  if (!st.hasSong) { say(NO_SONG); return; }
   const opts = [0, 1, 2, 4], i = (opts.indexOf(st.lockBars) + 1) % opts.length; st.lockBars = opts[i];
   const b = $('lockBtn');
   if (!st.lockBars) { send({ type: 'loop', on: false }); b.classList.remove('on'); b.textContent = 'LOCK 1'; say('song free again'); return; }
@@ -807,14 +829,14 @@ function applyWarp() {
   const fz = w.y > 0.88; if (fz !== w.frz) { w.frz = fz; send({ type: 'freeze', on: fz }); }
 }
 function warpPoint(e) { const r = $('warp').getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp(1 - (e.clientY - r.top) / r.height, 0, 1) }; }
-$('warp').addEventListener('pointerdown', async e => { await boot(); $('warp').setPointerCapture(e.pointerId); st.warp.down = true; Object.assign(st.warp, warpPoint(e)); applyWarp(); });
+$('warp').addEventListener('pointerdown', e => { if (!awake()) return; grab($('warp'), e); if (!st.hasSong) say('the pad bends a song. load one or make a dream bed.'); st.warp.down = true; Object.assign(st.warp, warpPoint(e)); applyWarp(); });
 $('warp').addEventListener('pointermove', e => { if (!st.warp.down) return; Object.assign(st.warp, warpPoint(e)); applyWarp(); });
 const warpUp = () => { if (!st.warp.down) return; st.warp.down = false; if (!st.warp.latch) { st.warp.x = 0.5; st.warp.y = 0; applyWarp(); } };
 $('warp').addEventListener('pointerup', warpUp); $('warp').addEventListener('pointercancel', warpUp);
 
 /* ================= tape window: drag to scratch, tap to jump ================= */
 const tape = { down: false, x0: 0, t0: 0, lastX: 0, lastT: 0, moved: false, rate: 0 };
-$('tape').addEventListener('pointerdown', async e => { await boot(); $('tape').setPointerCapture(e.pointerId); Object.assign(tape, { down: true, x0: e.clientX, lastX: e.clientX, t0: performance.now(), lastT: performance.now(), moved: false, rate: 0 }); });
+$('tape').addEventListener('pointerdown', e => { if (!awake()) return; grab($('tape'), e); Object.assign(tape, { down: true, x0: e.clientX, lastX: e.clientX, t0: performance.now(), lastT: performance.now(), moved: false, rate: 0 }); });
 $('tape').addEventListener('pointermove', e => {
   if (!tape.down) return;
   if (!tape.moved && Math.abs(e.clientX - tape.x0) > 8) { tape.moved = true; send({ type: 'scrub', on: true, rate: 0 }); }
@@ -826,7 +848,8 @@ $('tape').addEventListener('pointermove', e => {
 $('tape').addEventListener('pointerup', e => {
   if (!tape.down) return; tape.down = false;
   if (tape.moved) { send({ type: 'scrub', on: false }); return; }
-  if (!st.hasSong) return;
+  if (!st.hasSong) { say('no song loaded. tap LOAD SONG or DREAM BED.'); return; }
+  if (!clock.running) { say('press PLAY first, then tap the tape to jump.'); return; }
   const r = $('tape').getBoundingClientRect(), frac = clamp((e.clientX - r.left) / r.width, 0, 0.999);
   const bars = Math.floor((st.songLen - st.firstBeat) / (4 * beatSec()));
   jumpToBar(Math.floor(frac * Math.max(1, bars)));
@@ -845,15 +868,16 @@ function buildChords() {
   const wrap = $('chordPads');
   for (let d = 0; d < 7; d++) {
     const el = document.createElement('div'); el.className = 'pad'; wrap.append(el); chordEls.push(el);
-    el.addEventListener('pointerdown', async e => {
-      e.preventDefault(); await boot(); el.setPointerCapture(e.pointerId);
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (!awake()) return; grab(el, e);
       heldDeg.add(d); liveChord = d; light(d, true);
       band.pad('P' + d, chordNotes(d), $('chordStyle').value, st.ctx.currentTime, 0.85);
       record('chords', { on: true, deg: d });
     });
     const up = () => {
       if (!heldDeg.has(d)) return; heldDeg.delete(d); light(d, false);
-      band.padOff('P' + d, st.ctx.currentTime);
+      // The very first tap is what turns sound on, so let that chord ring a moment.
+      band.padOff('P' + d, st.ctx.currentTime + (st.ctx.state === 'running' ? 0 : 0.7));
       if (liveChord === d) liveChord = heldDeg.size ? [...heldDeg].pop() : null;
       record('chords', { on: false, deg: d });
     };
@@ -870,8 +894,8 @@ function buildDrums() {
   const names = ['KICK', 'SNARE', 'HAT', 'SHAKE'];
   names.forEach((n, k) => {
     const el = document.createElement('div'); el.className = 'pad'; el.textContent = n; $('drumPads').append(el);
-    el.addEventListener('pointerdown', async e => {
-      e.preventDefault(); await boot(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 90);
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (!awake()) return; el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 90);
       band.drum(k, st.ctx.currentTime, 0.9); record('drums', { kind: k, vel: 0.9 });
     });
   });
@@ -881,7 +905,7 @@ function buildDrums() {
 function buildBass() {
   BASS_FEELS.forEach((f, i) => {
     const b = document.createElement('button'); b.textContent = f.name; $('bassFeels').append(b);
-    b.addEventListener('click', () => { bass.feel = i; [...$('bassFeels').children].forEach((c, j) => c.classList.toggle('on', j === i)); save(); });
+    b.addEventListener('click', () => { bass.feel = i; [...$('bassFeels').children].forEach((c, j) => c.classList.toggle('on', j === i)); save(); say(clock.running ? 'bass: ' + f.name.toLowerCase() + '. it follows your chords.' : 'bass: ' + f.name.toLowerCase() + '. press PLAY and hold a chord to hear it.'); });
   });
   $('bassFeels').children[bass.feel].classList.add('on');
   $('bassOct').textContent = bass.low ? 'LOW' : 'HIGH';
@@ -906,7 +930,7 @@ function drawStrip() {
 }
 function stripHitAt(e) { const r = strip.getBoundingClientRect(), ks = keysScale(); return clamp(Math.floor((e.clientX - r.left) / r.width * ks.length), 0, ks.length - 1); }
 function stripPlay(i, vel) { const ks = keysScale(); band.pluck(ks[i], st.ctx.currentTime, vel); record('keys', { note: ks[i], vel }); stripHit = i; stripHitT = performance.now(); drawStrip(); }
-strip.addEventListener('pointerdown', async e => { e.preventDefault(); await boot(); strip.setPointerCapture(e.pointerId); stripDown = true; const i = stripHitAt(e); stripLast = i; stripPlay(i, 0.9); });
+strip.addEventListener('pointerdown', e => { e.preventDefault(); if (!awake()) return; grab(strip, e); stripDown = true; const i = stripHitAt(e); stripLast = i; stripPlay(i, 0.9); });
 strip.addEventListener('pointermove', e => { if (!stripDown) return; const i = stripHitAt(e); if (i !== stripLast) { stripLast = i; stripPlay(i, 0.65); } });
 const stripUp = () => { stripDown = false; stripLast = -1; setTimeout(drawStrip, 170); };
 strip.addEventListener('pointerup', stripUp); strip.addEventListener('pointercancel', stripUp);
@@ -919,8 +943,8 @@ document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click
 }));
 document.querySelectorAll('[data-rec]').forEach(b => {
   let timer = 0, long = false;
-  b.addEventListener('pointerdown', async () => { await boot(); long = false; timer = setTimeout(() => { long = true; clearRec(b.dataset.rec); }, 550); });
-  b.addEventListener('pointerup', () => { clearTimeout(timer); if (!long) armRec(b.dataset.rec); });
+  b.addEventListener('pointerdown', () => { if (!awake()) return; long = false; timer = setTimeout(() => { long = true; clearRec(b.dataset.rec); }, 550); });
+  b.addEventListener('pointerup', () => { clearTimeout(timer); if (st.ready && !long) armRec(b.dataset.rec); });
   b.addEventListener('pointerleave', () => clearTimeout(timer));
 });
 document.querySelectorAll('[data-mute]').forEach(b => b.addEventListener('click', () => {
@@ -944,7 +968,7 @@ $('tapBtn').addEventListener('click', async () => {
     st.bpm = Math.round(bpm * 10) / 10; band.setTempo(st.bpm); $('bpmRead').textContent = Math.round(st.bpm);
     if (clock.running) { const s = nowStep(); clock.t0 = st.ctx.currentTime - s * stepDur(); }
     say('band tempo ' + Math.round(st.bpm) + '. RESYNC to pull the song onto it.');
-  }
+  } else say('keep tapping in time to set the tempo.');
 });
 
 /* ================= keep / roll ================= */
@@ -1004,17 +1028,18 @@ $('rollBtn').addEventListener('click', async () => {
 setInterval(() => { if (roll.on) { const s = (performance.now() - roll.t0) / 1000; $('rollBtn').textContent = '● ' + Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); } }, 250);
 
 /* ================= buttons ================= */
-$('playBtn').addEventListener('click', async () => { await boot(); setPlay(!st.playing); });
-$('loadBtn').addEventListener('click', async () => { await boot(); $('file').click(); });
+$('playBtn').addEventListener('click', async () => { await boot(); setPlay(!st.playing); if (st.playing) say(st.hasSong ? 'playing ' + st.songName : 'band is running with no song. play the chords, drums or keys.'); });
+$('loadBtn').addEventListener('click', () => { $('file').value = ''; $('file').click(); });
 $('file').addEventListener('change', e => loadFile(e.target.files[0]));
 $('bedBtn').addEventListener('click', dreamBed);
 $('lockBtn').addEventListener('click', async () => { await boot(); cycleLock(); });
-$('revBtn').addEventListener('click', async () => { await boot(); st.rev = !st.rev; send({ type: 'rev', on: st.rev }); $('revBtn').classList.toggle('on', st.rev); });
+$('revBtn').addEventListener('click', async () => { await boot(); st.rev = !st.rev; send({ type: 'rev', on: st.rev }); $('revBtn').classList.toggle('on', st.rev); say(!st.hasSong ? NO_SONG : st.rev ? 'song runs backwards' : 'song runs forwards'); });
+const NO_SONG = 'that works on a song. tap LOAD SONG or DREAM BED first.';
 const brake = on => { send({ type: 'brake', on }); $('brakeBtn').classList.toggle('on', on); };
-$('brakeBtn').addEventListener('pointerdown', async () => { await boot(); brake(true); });
+$('brakeBtn').addEventListener('pointerdown', () => { if (!awake()) return; brake(true); if (!st.hasSong) say(NO_SONG); });
 $('brakeBtn').addEventListener('pointerup', () => brake(false)); $('brakeBtn').addEventListener('pointerleave', () => brake(false));
 $('syncBtn').addEventListener('click', async () => { await boot(); resync(); });
-$('latchBtn').addEventListener('click', () => { st.warp.latch = !st.warp.latch; $('latchBtn').classList.toggle('on', st.warp.latch); if (!st.warp.latch) { st.warp.x = 0.5; st.warp.y = 0; applyWarp(); } });
+$('latchBtn').addEventListener('click', () => { st.warp.latch = !st.warp.latch; $('latchBtn').classList.toggle('on', st.warp.latch); say(st.warp.latch ? 'latch on: the warp stays where you leave it' : 'latch off: the warp springs back'); if (!st.warp.latch) { st.warp.x = 0.5; st.warp.y = 0; applyWarp(); } });
 $('loopLen').addEventListener('change', () => { st.loopBars = +$('loopLen').value; save(); });
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
@@ -1096,6 +1121,7 @@ buildChords(); buildDrums(); buildBass(); refreshRec();
 $('keyRead').textContent = NOTES[st.key] + (st.minor ? 'm' : ''); $('bpmRead').textContent = st.bpm;
 addEventListener('resize', drawStrip);
 requestAnimationFrame(frame);
+boot().catch(() => {});
 window.__jam = { st, loopers, clock };
 }
 </script>
