@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-22",
+  "updated": "2026-12-24",
   "statuses": [
     "live",
     "building",
@@ -40,6 +40,23 @@
       "folder": "audio",
       "home": 17,
       "icon": "🎹"
+    },
+    {
+      "id": "scrap-dealer",
+      "name": "pocket_scrap_dealer", "aka": "Scrap Dealer",
+      "description": "Cut-up table for your own notes: deals three random scraps from your pile, lock the ones that collide well, save or copy the combo. Notes stay on this phone. Works offline.",
+      "kind": "hosted",
+      "path": "scrap-dealer/",
+      "version": "1.0.0",
+      "status": "live",
+      "tags": [
+        "music"
+      ],
+      "added": "2026-12-24",
+      "updated": "2026-12-24",
+      "folder": "music",
+      "home": 18,
+      "icon": "🃏"
     },
     {
       "id": "income-plan",
