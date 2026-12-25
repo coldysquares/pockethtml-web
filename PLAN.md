@@ -38,6 +38,8 @@ Working plan for making Nick's apps one place he can open from his phone, with p
 
 - 2026-12-24: Pocket Jam 1.1.1. Loops didn't repeat what was played. Listening only began on the next bar, so anything played right after tapping Loop it was lost; quick chord taps came back silent; chords came back in a different voicing; notes were moved to the grid. Now listening starts on the first note, chords and notes keep their real timing and voicing, and only drums are tidied. Tapping the button again while it waits cancels, and while it listens stops early.
 
+- 2026-12-24: pocket_piano added as a hosted tool (MUSIC folder). Only a piano: two octaves (two stacked rows upright, one row sideways), notes ring by default, Lower and Higher move an octave. Record stores the notes in localStorage (`pocket_piano:takes:v1`) and renders a WAV when saved, so nothing records the microphone. Sound is a CC0 Steinway B from the Versilian Community Sample Library, embedded in the page so it works offline. Keep it to a piano; loops and songs belong in Pocket Jam.
+
 ## Offline survey (2026-11-07, from the live pages)
 - Have a service worker: PocketPDF, PocketMP3, Aether Alchemist, Systems & Chaos Lab, Rhinoceros. Only PocketPDF and PocketMP3 are marked offline so far; the other three need a check.
 - No service worker (need signal): Pitchback, Tabbycat, Local Songbook, Slopscore Lab, TED LAB, Wollohy Playground, Wollohy archive, Clip Studio, Local Tools, Wiki Constellation, Astrograph, GUVs, Saperli Popette, STATERoom, NickOS, Packet Now, Task Keeper.
