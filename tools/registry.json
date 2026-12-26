@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "updated": "2026-12-24",
+  "updated": "2026-12-26",
   "statuses": [
     "live",
     "building",
@@ -78,6 +78,23 @@
       "folder": "music",
       "home": 19,
       "icon": "🎶"
+    },
+    {
+      "id": "surfwave-studio",
+      "name": "Surfwave Studio",
+      "description": "Finish a song on your phone: smooth out harsh highs, make it loud enough to share, double a vocal, compare before and after, then save an MP3 or WAV. Nothing is uploaded. Works offline.",
+      "kind": "hosted",
+      "path": "surfwave-studio/",
+      "version": "1.0.0",
+      "status": "live",
+      "tags": [
+        "audio"
+      ],
+      "added": "2026-12-26",
+      "updated": "2026-12-26",
+      "folder": "audio",
+      "home": 20,
+      "icon": "🌊"
     },
     {
       "id": "income-plan",
