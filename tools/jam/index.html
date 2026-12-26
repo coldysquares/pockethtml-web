@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pocket Jam</title>
+<meta name="claude:search" content="A phone-first music sketchpad, like a pocket loop station. Make a drum beat or load a song, then loop a bass line, chords and a melody over it, one layer at a time, with every note in key. Save the last 40 seconds or record a take as WAV. Dark, with oxide red buttons and big pads.">
 <meta name="theme-color" content="#080404">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 fill=%27black%27/%3E%3Ccircle cx=%275%27 cy=%278%27 r=%273%27 fill=%27none%27 stroke=%27%23ff5b3a%27 stroke-width=%272%27/%3E%3Ccircle cx=%2711%27 cy=%278%27 r=%273%27 fill=%27none%27 stroke=%27%23ff5b3a%27 stroke-width=%272%27/%3E%3C/svg%3E">
-<meta name="claude:search" content="A phone-first jamming instrument for playing by ear over finished songs. Load a song, warp it on tape (speed, scrub, loop, reverse, haunt) while chord, bass, drum and keys layers stay locked to their own groove and always in key. Loop your layers, keep the last 40 seconds or roll a recording as WAV. Lo-fi cassette look in oxide red on black.">
 <style>
 :root{--a:#ff5b3a;--a2:#e8dccb;--d:#6e2a1c;--deep:#2a0f09;--bg:#080404;--panel:#0e0605;--hot:#fff4ea;color-scheme:dark}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
@@ -48,8 +48,15 @@ p{margin:0 0 10px}
 .pad.on{background:var(--a);color:#000}.pad.on b{color:#000}
 .pad.ghost{box-shadow:inset 0 0 0 3px var(--a2)}
 .pad.option{border-style:dashed;border-color:var(--d)}
-#drumPads .pad{height:104px}
-.knob{display:grid;grid-template-columns:92px minmax(0,1fr);align-items:center;gap:10px;margin-top:8px;min-height:40px}
+#drumPads .pad{height:84px}
+.start{margin-bottom:12px}.start button{min-height:56px}
+.folds{margin-top:22px;border-top:1px solid var(--d)}
+details{border-bottom:1px solid var(--d)}details[open]{padding-bottom:14px}
+summary{min-height:48px;display:flex;align-items:center;justify-content:space-between;font-weight:600;cursor:pointer;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:22px;font-weight:400}details[open]>summary::after{content:"\2212"}
+summary:focus-visible{outline:2px solid var(--a2);outline-offset:2px}
+.knob{display:grid;grid-template-columns:118px minmax(0,1fr);align-items:center;gap:10px;margin-top:8px;min-height:40px}
 input[type=range]{accent-color:var(--a);width:100%;height:32px}
 .acts{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px}
 .acts button{padding:0 6px}
@@ -68,57 +75,50 @@ input[type=range]{accent-color:var(--a);width:100%;height:32px}
 <header>
   <a class="back" href="../../">← Pocket</a>
   <h1>Pocket Jam</h1>
-  <p>Put on a song, then play along. The chords and notes are picked to fit its key.</p>
 </header>
-
-<div class="two">
-  <button id="loadBtn" class="main">Load a song</button>
-  <button id="bedBtn">Make me a beat</button>
-</div>
 <button id="playBtn">Play</button>
-<div id="status" role="status">Start here: load a song, or let me make you a beat.</div>
-<canvas id="tape" aria-label="Your song. Tap a spot to jump there, or drag to scratch."></canvas>
-<div class="facts">
-  <label>Key <select id="keySel" aria-label="Key"></select></label>
-  <button id="tapBtn"><span>Tap the tempo</span><b id="bpmRead">--</b></button>
+<div id="status" role="status">Start with a beat.</div>
+
+<div class="tabs" id="tabs">
+  <button data-t="drums" class="on">Beat<i class="dot"></i></button>
+  <button data-t="bass">Bass<i class="dot"></i></button>
+  <button data-t="chords">Chords<i class="dot"></i></button>
+  <button data-t="keys">Melody<i class="dot"></i></button>
+</div>
+<p id="how"></p>
+<div class="panel show" id="p-drums">
+  <div class="two start">
+    <button id="bedBtn" class="main">Make me a beat</button>
+    <button id="loadBtn">Load a song</button>
+  </div>
+  <div class="pads" id="drumPads"></div>
+  <div class="acts"><button class="rec" data-rec="drums">Loop it</button><button data-clear="drums">Clear</button><button data-mute="drums">Mute</button></div>
+</div>
+<div class="panel" id="p-bass">
+  <div class="pads" id="bassPads"></div>
+  <div class="acts"><button class="rec" data-rec="bass">Loop it</button><button data-clear="bass">Clear</button><button data-mute="bass">Mute</button></div>
+</div>
+<div class="panel" id="p-chords">
+  <div class="pads" id="chordPads"></div>
+  <select id="chordStyle" hidden aria-hidden="true"><option value="swell">swell</option><option value="pulse">pulse</option><option value="strum">strum</option></select>
+  <div class="acts"><button class="rec" data-rec="chords">Loop it</button><button data-clear="chords">Clear</button><button data-mute="chords">Mute</button></div>
+</div>
+<div class="panel" id="p-keys">
+  <canvas id="strip" aria-label="Notes. Tap or slide to play."></canvas>
+  <div class="acts"><button class="rec" data-rec="keys">Loop it</button><button data-clear="keys">Clear</button><button data-mute="keys">Mute</button></div>
 </div>
 
-<section class="step">
-  <h2>Play along</h2>
-  <p id="how"></p>
-  <div class="tabs" id="tabs">
-    <button data-t="chords" class="on">Chords<i class="dot"></i></button>
-    <button data-t="bass">Bass<i class="dot"></i></button>
-    <button data-t="drums">Drums<i class="dot"></i></button>
-    <button data-t="keys">Notes<i class="dot"></i></button>
+<div class="folds">
+<details id="saveBox"><summary>Save it</summary>
+  <p>Did something good just happen? You can still grab it.</p>
+  <div class="two">
+    <button id="keepBtn">Save last 40 sec</button>
+    <button id="rollBtn">Start recording</button>
   </div>
-
-  <div class="panel show" id="p-chords">
-    <div class="pads" id="chordPads"></div>
-    <select id="chordStyle" hidden aria-hidden="true"><option value="swell">swell</option><option value="pulse">pulse</option><option value="strum">strum</option></select>
-    <div class="knob"><label for="color">Richness</label><input id="color" type="range" min="0" max="1" step="0.01" value="0.35"></div>
-    <div class="acts"><button class="rec" data-rec="chords">Loop it</button><button data-clear="chords">Clear</button><button data-mute="chords">Mute</button></div>
-  </div>
-  <div class="panel" id="p-bass">
-    <div class="two" id="bassFeels"></div>
-    <div class="knob"><label for="bassLvl">Volume</label><input id="bassLvl" type="range" min="0" max="1" step="0.01" value="0.7"></div>
-    <div class="two"><button id="bassOct"></button><button data-mute="bass">Mute</button></div>
-  </div>
-  <div class="panel" id="p-drums">
-    <div class="pads" id="drumPads"></div>
-    <div class="knob"><label for="swing">Swing</label><input id="swing" type="range" min="0" max="0.6" step="0.01" value="0.18"></div>
-    <div class="acts"><button class="rec" data-rec="drums">Loop it</button><button data-clear="drums">Clear</button><button data-mute="drums">Mute</button></div>
-  </div>
-  <div class="panel" id="p-keys">
-    <canvas id="strip" aria-label="Notes. Tap or slide to play."></canvas>
-    <div class="knob"><label for="echo">Echo</label><input id="echo" type="range" min="0" max="0.85" step="0.01" value="0.4"></div>
-    <div class="acts"><button class="rec" data-rec="keys">Loop it</button><button data-clear="keys">Clear</button><button data-mute="keys">Mute</button></div>
-  </div>
-  <label class="setting" id="loopSetting">Loop length <select id="loopLen"><option value="1">1 bar</option><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
-</section>
-
-<section class="step">
-  <h2>Bend the song</h2>
+  <div class="kept" id="kept"></div>
+</details>
+<details id="bendBox"><summary>Bend the beat or song</summary>
+  <canvas id="tape" aria-label="Your song. Tap a spot to jump there, or drag to scratch."></canvas>
   <p>Drag around the box while it plays. Let go and it snaps back.</p>
   <canvas id="warp" aria-label="Drag left for slower, right for faster, up for more echo"></canvas>
   <div class="two">
@@ -128,18 +128,19 @@ input[type=range]{accent-color:var(--a);width:100%;height:32px}
     <button id="syncBtn">Back on the beat</button>
     <button id="latchBtn" style="grid-column:1/-1">Don't snap back</button>
   </div>
-</section>
-
-<section class="step">
-  <h2>Save it</h2>
-  <p>Did something good just happen? You can still grab it.</p>
-  <div class="two">
-    <button id="keepBtn">Save last 40 sec</button>
-    <button id="rollBtn">Start recording</button>
+</details>
+<details id="setBox"><summary>Settings</summary>
+  <div class="facts">
+    <label>Key <select id="keySel" aria-label="Key"></select></label>
+    <button id="tapBtn"><span>Tap the tempo</span><b id="bpmRead">--</b></button>
   </div>
-  <div class="kept" id="kept"></div>
+  <label class="setting" id="loopSetting">Loop length <select id="loopLen"><option value="1">1 bar</option><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
+  <div class="knob"><label for="swing">Drum swing</label><input id="swing" type="range" min="0" max="0.6" step="0.01" value="0.18"></div>
+  <div class="knob"><label for="color">Chord richness</label><input id="color" type="range" min="0" max="1" step="0.01" value="0.35"></div>
+  <div class="knob"><label for="echo">Melody echo</label><input id="echo" type="range" min="0" max="0.85" step="0.01" value="0"></div>
   <label class="setting">Screen color <select id="palSel"></select></label>
-</section>
+</details>
+</div>
 <input id="file" type="file" accept=".mp3,.m4a,.wav,.aac,.aif,.aiff,.flac,.ogg,.opus,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/aac,audio/flac,audio/ogg">
 </div>
 
@@ -149,7 +150,7 @@ input[type=range]{accent-color:var(--a);width:100%;height:32px}
 class TapeCore {
   constructor(sr, post) {
     this.sr = sr; this.post = post;
-    this.P = { memory: 0.15, ghost: 0.5, legir: 0.12, velvet: 0.25, volume: 0.85, songLvl: 0.9 };
+    this.P = { memory: 0, ghost: 0, legir: 0.12, velvet: 0.1, volume: 0.85, songLvl: 0.9 };
     this.S = Object.assign({}, this.P);
     this.deckL = null; this.deckR = null; this.deckLen = 0; this.step = 1; this.pos = 0; this.playing = false;
     this.target = 1; this.rate = 0; this.vel = 0; this.scrub = null; this.rev = false; this.brake = false;
@@ -170,7 +171,7 @@ class TapeCore {
     this.dcX = [0, 0]; this.dcY = [0, 0]; this.pink = [0, 0]; this.duck = 0;
     this.capLen = Math.floor(sr * 40); this.capL = new Float32Array(this.capLen); this.capR = new Float32Array(this.capLen); this.capW = 0; this.capFill = 0;
     this.rolling = false; this.rollN = 8192; this.rollL = new Float32Array(this.rollN); this.rollR = new Float32Array(this.rollN); this.rollI = 0;
-    this.peak = 0; this.clip = 0; this.telT = 0;
+    this.peak = 0; this.clip = 0; this.telT = 0; this.cut = 0; this.pendHold = false;
   }
   static herm(b, n, x) {
     let i = Math.floor(x); const f = x - i; i = ((i % n) + n) % n;
@@ -183,12 +184,13 @@ class TapeCore {
       case 'load': this.deckL = m.L; this.deckR = m.R; this.deckLen = m.L.length; this.step = m.srcRate / this.sr; this.pos = (m.start || 0) * m.srcRate; this.loopOn = false; break;
       case 'play': this.playing = m.on; break;
       case 'param': if (m.key in this.P) this.P[m.key] = m.value; break;
+      case 'cut': this.cut = Math.floor(this.sr * 0.03); break;
       case 'speed': this.target = m.v; break;
       case 'scrub': this.scrub = m.on ? m.rate : null; break;
       case 'rev': this.rev = m.on; break;
       case 'brake': this.brake = m.on; break;
       case 'freeze': if (m.on && !this.freeze) this.grab(); this.freeze = m.on; break;
-      case 'jumpAt': this.pendJump = m.sec * this.sr * this.step; this.pendAt = m.frame; this.pendSpeed = m.resetSpeed; this.pendLoop = m.loop || null; break;
+      case 'jumpAt': this.pendJump = m.sec * this.sr * this.step; this.pendAt = m.frame; this.pendSpeed = m.resetSpeed; this.pendLoop = m.loop || null; this.pendHold = !!m.hold; break;
       case 'loop':
         if (m.on && this.deckLen) {
           const a = m.a * this.sr * this.step, b = m.b * this.sr * this.step;
@@ -198,6 +200,13 @@ class TapeCore {
       case 'capture': this.sendCap(m.id); break;
       case 'roll': if (!m.on && this.rolling && this.rollI) this.flush(); this.rolling = m.on; this.rollI = 0; break;
     }
+  }
+  // Stop means stop: no tape wind-down, no reverb, no old sound waiting to come back.
+  wipe() {
+    this.rate = 0; this.vel = 0; this.duck = 0; this.frzMix = 0; this.freeze = false; this.memFill = 0; this.memW = 0; this.aL = this.aR = 0; this.mLP = [0, 0];
+    for (const g of this.grains) g.on = false;
+    for (const b of this.fdn) b.fill(0);
+    this.fdnLP = [0, 0, 0, 0]; this.dryL.fill(0); this.dryR.fill(0); this.dcX = [0, 0]; this.dcY = [0, 0];
   }
   grab() { let r = this.dryW - this.frzLen; if (r < 0) r += this.dryLen; for (let i = 0; i < this.frzLen; i++) { this.frzL[i] = this.dryL[r]; this.frzR[i] = this.dryR[r]; if (++r >= this.dryLen) r = 0; } this.frzPh = 0; }
   flush() { const L = this.rollL.slice(0, this.rollI), R = this.rollR.slice(0, this.rollI); this.post({ type: 'roll', L, R, sr: this.sr }, [L.buffer, R.buffer]); this.rollI = 0; }
@@ -223,7 +232,7 @@ class TapeCore {
     for (const k in P) S[k] += (P[k] - S[k]) * 0.06;
     const memAmt = S.memory, ghostLv = Math.min(1.2, S.ghost), fb = Math.min(0.9, 0.45 + S.ghost * 0.4);
     const drive = 1.1 + S.legir * 7, makeup = 1 / (1 + (drive - 1) * 0.12), fold = Math.pow(S.legir, 1.5) * 0.6;
-    const wet = S.velvet * 0.55, fdnG = 0.72 + S.velvet * 0.22, hiss = 0.0016;
+    const wet = S.velvet * 0.55, fdnG = 0.72 + S.velvet * 0.22, hiss = this.playing ? 0.0016 : 0;
     const spawnEvery = (1.4 - Math.pow(memAmt, 0.6) * 1.3) * sr;
     let T;
     if (this.scrub !== null) T = this.scrub;
@@ -233,6 +242,7 @@ class TapeCore {
     for (let i = 0; i < N; i++) {
       this.t++;
       if (this.pendJump !== null && this.t >= this.pendAt) { this.jumpTo = this.pendJump; this.pendJump = null; if (this.pendSpeed) { this.rate = 1; this.vel = 0; } if (this.pendLoop) { this.msg({ type: 'loop', on: true, a: this.pendLoop[0], b: this.pendLoop[1] }); this.pendLoop = null; } }
+      if (this.pendJump !== null && this.pendHold) { this.rate = 0; this.vel = 0; }
       this.wow += 0.45 / sr; if (this.wow >= 1) this.wow -= 1;
       this.fl += 7.1 / sr; if (this.fl >= 1) this.fl -= 1;
       if (--this.driftT <= 0) { this.driftT = 3000 + Math.random() * 8000; this.driftTarget = Math.random() * 2 - 1; }
@@ -290,6 +300,7 @@ class TapeCore {
       const yl = L - this.dcX[0] + 0.9995 * this.dcY[0]; this.dcX[0] = L; this.dcY[0] = yl;
       const yr = R - this.dcX[1] + 0.9995 * this.dcY[1]; this.dcX[1] = R; this.dcY[1] = yr;
       L = yl * S.volume; R = yr * S.volume;
+      if (this.cut > 0) { const c = this.cut / (sr * 0.03); L *= c; R *= c; if (--this.cut === 0) this.wipe(); }
       const aL = Math.abs(L), aR = Math.abs(R);
       if (aL > this.peak) this.peak = aL; if (aR > this.peak) this.peak = aR; if (aL > 1 || aR > 1) this.clip = 1;
       if (aL > 0.8) L = Math.sign(L) * (0.8 + 0.2 * Math.tanh((aL - 0.8) / 0.2));
@@ -337,7 +348,7 @@ const st = {
 };
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('wollohy-pocket-jam') || '{}'); } catch (e) {}
-function save() { try { localStorage.setItem('wollohy-pocket-jam', JSON.stringify({ palette: st.palette, loopBars: st.loopBars, style: $('chordStyle').value, color: $('color').value, swing: $('swing').value, echo: $('echo').value, bassLvl: $('bassLvl').value, feel: bass.feel, low: bass.low })); } catch (e) {} }
+function save() { try { localStorage.setItem('wollohy-pocket-jam', JSON.stringify({ palette: st.palette, loopBars: st.loopBars, style: $('chordStyle').value, color: $('color').value, swing: $('swing').value, melodyEcho: $('echo').value })); } catch (e) {} }
 
 /* ================= audio boot ================= */
 let send = () => {};
@@ -404,19 +415,35 @@ document.addEventListener('visibilitychange', async () => {
 const band = {
   ctx: null, out: null, buses: {}, noise: null, voices: new Map(), echo: null,
   init(ctx, dest) {
-    this.ctx = ctx;
-    this.out = ctx.createGain(); this.out.gain.value = 0.9; this.out.connect(dest);
-    for (const k of ['chords', 'bass', 'drums', 'keys']) { const g = ctx.createGain(); g.connect(this.out); this.buses[k] = g; }
-    this.buses.bass.gain.value = +$('bassLvl').value;
+    this.ctx = ctx; this.dest = dest;
     const n = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = n.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = n;
-    const dl = ctx.createDelay(1.5), fbk = ctx.createGain(), tone = ctx.createBiquadFilter(), wet = ctx.createGain();
-    tone.type = 'lowpass'; tone.frequency.value = 2600; fbk.gain.value = +$('echo').value; wet.gain.value = 0.55;
-    dl.connect(tone).connect(fbk).connect(dl); tone.connect(wet).connect(this.buses.keys);
-    this.echo = { dl, fbk, input: dl };
-    this.setTempo(st.bpm);
     this.wave = ctx.createPeriodicWave(new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]), new Float32Array([0, 1, 0.42, 0.2, 0.12, 0.05, 0.03, 0.02, 0.01]));
+    this.wire();
+  },
+  wire() {
+    const ctx = this.ctx;
+    this.out = ctx.createGain(); this.out.gain.value = 0.9; this.out.connect(this.dest);
+    for (const k of ['chords', 'bass', 'drums', 'keys']) { const g = ctx.createGain(); g.gain.value = this.muted[k] ? 0 : k === 'bass' ? BASS_VOL : 1; g.connect(this.out); this.buses[k] = g; }
+    const dl = ctx.createDelay(1.5), fbk = ctx.createGain(), tone = ctx.createBiquadFilter(), wet = ctx.createGain();
+    tone.type = 'lowpass'; tone.frequency.value = 2600;
+    dl.connect(tone).connect(fbk).connect(dl); tone.connect(wet).connect(this.buses.keys);
+    this.echo = { dl, fbk, wet, input: dl };
+    this.setEcho(+$('echo').value); this.setTempo(st.bpm);
+  },
+  setEcho(v) { this.echo.fbk.gain.value = v; this.echo.wet.gain.value = Math.min(0.55, v * 1.4); },
+  // Silence everything, including notes already lined up: they play into the old wires, which are gone.
+  cut() {
+    const c = this.ctx; if (!c) return;
+    const old = this.out, t = c.currentTime;
+    old.gain.setValueAtTime(0.9, t); old.gain.linearRampToValueAtTime(0, t + 0.012);
+    for (const v of this.voices.values()) for (const o of v.oscs) { try { o.stop(t + 0.05); } catch (e) {} }
+    this.voices.clear();
+    for (const v of this.basses) this.bassOff(v, t);
+    this.echo.fbk.gain.value = 0;
+    setTimeout(() => old.disconnect(), 60);
+    this.wire();
   },
   setTempo(bpm) { if (this.echo) this.echo.dl.delayTime.value = Math.min(1.4, 60 / bpm * 0.75); },
   muted: {},
@@ -427,8 +454,8 @@ const band = {
     lp.frequency.setValueAtTime(style === 'strum' ? 3200 : 900 + vel * 1600, t);
     if (style === 'strum') lp.frequency.exponentialRampToValueAtTime(1100, t + 1.2);
     out.connect(this.buses.chords); lp.connect(out);
-    const level = 0.11 * (0.5 + vel * 0.5) / Math.sqrt(notes.length);
-    const atk = style === 'swell' ? 0.45 : style === 'pulse' ? 0.01 : 0.004;
+    const level = 0.18 * (0.5 + vel * 0.5) / Math.sqrt(notes.length);
+    const atk = style === 'swell' ? 0.06 : style === 'pulse' ? 0.01 : 0.004;
     out.gain.setValueAtTime(0, t); out.gain.linearRampToValueAtTime(level, t + atk);
     if (style === 'pulse') out.gain.setTargetAtTime(level * 0.25, t + 0.05, 0.08);
     if (style === 'strum') out.gain.setTargetAtTime(level * 0.35, t + 0.1, 0.5);
@@ -449,15 +476,22 @@ const band = {
     v.out.gain.setTargetAtTime(0, t, rel / 4);
     for (const o of v.oscs) o.stop(t + rel + 0.1);
   },
-  bassNote(m, t, len, vel = 0.9) {
-    const c = this.ctx; if (!c) return;
-    const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+  // A bass note lasts until bassOff. One note at a time per player, like a real bass.
+  bassOn(m, t, vel = 0.9) {
+    const c = this.ctx, o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter(), og = c.createGain();
     o.type = 'sawtooth'; o2.type = 'sine'; o.frequency.value = mtof(m); o2.frequency.value = mtof(m);
-    lp.type = 'lowpass'; lp.Q.value = 3; lp.frequency.setValueAtTime(180 + vel * 900, t); lp.frequency.exponentialRampToValueAtTime(140, t + len);
-    const og = c.createGain(); og.gain.value = 0.35; o.connect(og).connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.buses.bass);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.32 * vel, t + 0.008); g.gain.setTargetAtTime(0, t + len * 0.8, 0.04);
-    o.start(t); o2.start(t); o.stop(t + len + 0.3); o2.stop(t + len + 0.3);
+    lp.type = 'lowpass'; lp.Q.value = 3; lp.frequency.setValueAtTime(180 + vel * 900, t); lp.frequency.exponentialRampToValueAtTime(420, t + 0.5);
+    og.gain.value = 0.7; o.connect(og).connect(lp); o2.connect(lp); lp.connect(g); g.connect(this.buses.bass);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.32 * vel, t + 0.008);
+    o.start(t); o2.start(t);
+    const v = { o, o2, g }; this.basses.add(v); o.onended = () => this.basses.delete(v);
+    return v;
   },
+  bassOff(v, t) {
+    v.g.gain.cancelScheduledValues(t); v.g.gain.setTargetAtTime(0, t, 0.03);
+    try { v.o.stop(t + 0.25); v.o2.stop(t + 0.25); } catch (e) {}
+  },
+  basses: new Set(),
   drum(kind, t, vel = 0.9) {
     const c = this.ctx; if (!c) return;
     const g = c.createGain(); g.connect(this.buses.drums);
@@ -505,7 +539,7 @@ function chordNotes(deg) {
   lastCenter = clamp(Math.round(lastCenter * 0.6 + avg * 0.4), 55, 68);
   return out.sort((a, b) => a - b);
 }
-function chordRoot(deg) { return 36 + st.key + scale()[deg % 7] + (bass.low ? 0 : 12); }
+function bassNotes() { return [...scale(), 12].map(n => 36 + st.key + n); }
 function keysScale() {
   const pent = st.minor ? [0, 3, 5, 7, 10] : [0, 2, 4, 7, 9], out = [];
   for (let o = 0; o < 3; o++) for (const p of pent) out.push(60 + st.key + p + 12 * (o - 1) + 0);
@@ -516,8 +550,9 @@ function keysScale() {
 const clock = { t0: 0, step: 0, next: 0, running: false, timer: 0 };
 const stepDur = () => 60 / st.bpm / 4;
 const loopers = {};
-for (const k of ['chords', 'drums', 'keys']) loopers[k] = { events: [], len: 0, state: 'empty', recEnd: 0, startStep: 0, open: new Set() };
-let liveChord = null, loopChord = null;
+for (const k of ['drums', 'bass', 'chords', 'keys']) loopers[k] = { events: [], len: 0, state: 'empty', recEnd: 0, startStep: 0, open: new Set() };
+const BASS_VOL = 0.8;
+let loopBass = null;
 const heldDeg = new Set();
 
 function nowStep() { return clock.running ? (st.ctx.currentTime - clock.t0) / stepDur() : 0; }
@@ -537,7 +572,8 @@ function stopClock() {
   }
   clock.running = false; clearInterval(clock.timer);
   for (const id of [...band.voices.keys()]) band.padOff(id, st.ctx.currentTime, 0.3);
-  loopChord = null; refreshRec();
+  for (const v of band.basses) band.bassOff(v, st.ctx.currentTime);
+  loopBass = null; refreshRec();
 }
 
 function tick() {
@@ -550,7 +586,6 @@ function swingT(s) { const sw = +$('swing').value; return stepTime(s) + (s % 2 ?
 
 function runStep(s) {
   const t = stepTime(s);
-  let released = false;
   for (const k in loopers) {
     const L = loopers[k];
     if (!L.events.length || band.muted[k]) continue;
@@ -561,26 +596,24 @@ function runStep(s) {
       if (k === 'chords') {
         if (e.on) {
           if (e.key !== keyTag()) { e.key = keyTag(); e.notes = chordNotes(e.deg); }
-          band.pad('L' + e.deg, e.notes, $('chordStyle').value, at, 0.85); loopChord = e.deg; released = false; light(e.deg, true, true);
-        } else { band.padOff('L' + e.deg, at); if (loopChord === e.deg) released = true; light(e.deg, false, true); }
+          band.pad('L' + e.deg, e.notes, $('chordStyle').value, at, 0.85); light(e.deg, true, true);
+        } else { band.padOff('L' + e.deg, at); light(e.deg, false, true); }
       } else if (k === 'drums') band.drum(e.kind, swingT(s), e.vel);
-      else band.pluck(e.note, at, e.vel);
+      else if (k === 'bass') {
+        if (loopBass) band.bassOff(loopBass, at);
+        loopBass = band.bassOn(bassNotes()[e.i], at); band.bassOff(loopBass, at + Math.min(e.len, L.len - 0.1) * stepDur());
+        flashBass(e.i);
+      } else band.pluck(e.note, at, e.vel);
     }
   }
   if ($('chordStyle').value === 'pulse' && s % 2 === 0) {
-    for (const [id, v] of band.voices) { v.out.gain.cancelScheduledValues(t); v.out.gain.setValueAtTime(0.11, t); v.out.gain.setTargetAtTime(0.025, t + 0.03, 0.07); }
+    for (const [id, v] of band.voices) { v.out.gain.cancelScheduledValues(t); v.out.gain.setValueAtTime(v.level, t); v.out.gain.setTargetAtTime(v.level * 0.23, t + 0.03, 0.07); }
   }
-  const cd = liveChord !== null ? liveChord : loopChord;
-  if (cd !== null && !band.muted.bass) {
-    const pat = BASS_FEELS[bass.feel].steps, i = s % 16;
-    const hit = pat.find(p => p[0] === i);
-    if (hit) band.bassNote(chordRoot(cd) + (hit[2] || 0), swingT(s), stepDur() * hit[1], hit[3] || 0.9);
-  }
-  if (released) loopChord = null;
   if (s % 4 === 0) beatFlash = performance.now() + 80;
 }
 
-const LAYER = { chords: 'chords', drums: 'drums', keys: 'notes', bass: 'bass' };
+const LAYER = { chords: 'chords', drums: 'drums', keys: 'melody', bass: 'bass' };
+const NEXT = { drums: ' Next, tap Bass.', bass: ' Next, tap Chords.', chords: ' Next, tap Melody.', keys: '' };
 const keyTag = () => st.key + (st.minor ? 'm' : '');
 const bars = n => n + (n === 1 ? ' bar' : ' bars');
 // Listening starts on the first note and lasts one loop length, so each note comes back exactly one loop after it was played.
@@ -606,7 +639,7 @@ function finishRec(k, quiet) {
   const L = loopers[k], end = Math.min(nowStep(), L.recEnd) - 0.05;
   for (const deg of L.open) putEvent(L, { on: false, deg }, end); // still held: let go just before it comes round
   L.open.clear(); L.state = L.events.length ? 'playing' : 'empty'; refreshRec();
-  if (!quiet) say('Your ' + LAYER[k] + ' are looping. Add more, or play over it.');
+  if (!quiet) say('Your ' + LAYER[k] + (k === 'bass' || k === 'keys' ? ' is' : ' are') + ' looping.' + NEXT[k]);
 }
 function showLeft(k) {
   const b = document.querySelector('[data-rec="' + k + '"]'), txt = 'Listening ' + Math.max(1, Math.ceil((loopers[k].recEnd - nowStep()) / 4));
@@ -622,7 +655,8 @@ function armRec(k) {
 }
 function clearRec(k) {
   const L = loopers[k]; L.events = []; L.open.clear(); L.state = 'empty'; L.len = 0;
-  if (k === 'chords') { for (let d = 0; d < 7; d++) { band.padOff('L' + d, st.ctx ? st.ctx.currentTime : 0); light(d, false, true); } loopChord = null; }
+  if (k === 'chords') { for (let d = 0; d < 7; d++) { band.padOff('L' + d, st.ctx ? st.ctx.currentTime : 0); light(d, false, true); } }
+  if (k === 'bass' && loopBass) { band.bassOff(loopBass, st.ctx.currentTime); loopBass = null; }
   refreshRec(); say('Cleared your ' + LAYER[k] + ' loop.');
 }
 function refreshRec() {
@@ -633,15 +667,6 @@ function refreshRec() {
   });
   document.querySelectorAll('#tabs button').forEach(b => { const L = loopers[b.dataset.t]; b.classList.toggle('has', !!(L && L.events.length)); b.classList.toggle('muted', !!band.muted[b.dataset.t]); });
 }
-
-/* ================= bass feels ================= */
-const BASS_FEELS = [
-  { name: 'Long notes', steps: [[0, 6], [8, 6]] },
-  { name: 'Steady pump', steps: [[0, 1.6], [2, 1.6], [4, 1.6], [6, 1.6], [8, 1.6], [10, 1.6], [12, 1.6], [14, 1.6, 12, 0.7]] },
-  { name: 'Bouncy', steps: [[0, 2.5], [3, 1.5, 0, 0.7], [6, 2], [10, 1.5, 12, 0.75], [12, 3]] },
-  { name: 'Dub', steps: [[0, 5], [7, 1, 7, 0.6], [10, 4], [15, 1, 12, 0.5]] }
-];
-const bass = { feel: 0, low: true };
 
 /* ================= analysis: tempo, downbeat, key ================= */
 function fft(re, im) {
@@ -727,13 +752,13 @@ function overview(L, R, bins = 400) {
 function setSong(L, R, sr, name, info) {
   st.overview = overview(L, R); st.songLen = L.length / sr; st.songName = name; st.hasSong = true;
   Object.assign(st, { bpm: info.bpm, key: info.key, minor: info.minor, firstBeat: info.firstBeat });
-  band.setTempo(st.bpm); labelChords(); drawStrip();
+  band.setTempo(st.bpm); labelChords(); labelBass(); drawStrip();
   showKey();
   $('bpmRead').textContent = Math.round(st.bpm);
   const LL = new Float32Array(L), RR = new Float32Array(R);
   send({ type: 'load', L: LL, R: RR, srcRate: sr, start: st.firstBeat }, [LL.buffer, RR.buffer]);
   st.lockBars = 0; $('lockBtn').classList.remove('on'); $('lockBtn').textContent = 'Repeat this bar';
-  $('loadBtn').classList.remove('main'); $('playBtn').classList.add('main'); $('loadBtn').textContent = 'Change song';
+  $('playBtn').classList.add('main');
   say('Ready. Hit Play.');
 }
 async function loadFile(file) {
@@ -748,38 +773,35 @@ async function loadFile(file) {
     setSong(L, R, buf.sampleRate, file.name.replace(/\.[^.]+$/, ''), info);
   } catch (e) { say('Couldn\'t open ' + file.name + '. Try an MP3 or WAV.'); }
 }
+const BEATS = [
+  ['x.......x.......', '....x.......x...', '..x...x...x...x.'],
+  ['x.....x...x.....', '....x.......x...', 'x.x.x.x.x.x.x.x.'],
+  ['x..x..x...x.....', '....x..x....x...', 'x.x.x.x.x.x.x.xx']
+];
+let beatIdx = -1;
 async function dreamBed() {
   await boot();
   say('Making you a beat');
-  const bpm = 78 + Math.floor(Math.random() * 18), key = Math.floor(Math.random() * 12), minor = Math.random() < 0.6;
-  const sr = st.ctx.sampleRate, beat = 60 / bpm, bars = 16, dur = bars * 4 * beat;
-  const oc = new OfflineAudioContext(2, Math.ceil(sr * (dur + 0.05)), sr);
-  const sc = minor ? MIN : MAJ, progs = minor ? [[0, 5, 2, 6], [0, 3, 5, 4], [0, 6, 5, 6]] : [[0, 4, 5, 3], [0, 5, 3, 4], [3, 0, 4, 5]];
-  const prog = progs[Math.floor(Math.random() * progs.length)];
-  const master = oc.createGain(); master.gain.value = 0.8;
-  const lp = oc.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; lp.connect(master); master.connect(oc.destination);
+  const looping = Object.values(loopers).some(L => L.events.length);
+  const bpm = 78 + Math.floor(Math.random() * 18), key = looping ? st.key : Math.floor(Math.random() * 12), minor = looping ? st.minor : Math.random() < 0.6;
+  beatIdx = (beatIdx + 1) % BEATS.length;
+  const sr = st.ctx.sampleRate, step = 15 / bpm, bars = 8, n = Math.round(sr * bars * 16 * step), oc = new OfflineAudioContext(2, n, sr);
   const nb = oc.createBuffer(1, sr, sr), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  for (let b = 0; b < bars; b++) {
-    const deg = prog[Math.floor(b / 2) % 4], t = b * 4 * beat;
-    [0, 2, 4, 6].forEach((k, j) => {
-      const m = 48 + key + sc[(deg + k) % 7] + 12 * Math.floor((deg + k) / 7);
-      for (const det of [-8, 8]) {
-        const o = oc.createOscillator(), g = oc.createGain(); o.type = j === 0 ? 'triangle' : 'sine'; o.frequency.value = mtof(m); o.detune.value = det;
-        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.045, t + 1.2); g.gain.linearRampToValueAtTime(0.0, t + 4 * beat + 0.6);
-        o.connect(g).connect(lp); o.start(t); o.stop(t + 4 * beat + 0.7);
-      }
-    });
-    for (let q = 0; q < 4; q++) {
-      const tt = t + q * beat;
-      if (b >= 2 && (q === 0 || q === 2)) { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(110, tt); o.frequency.exponentialRampToValueAtTime(40, tt + 0.15); g.gain.setValueAtTime(0.5, tt); g.gain.exponentialRampToValueAtTime(0.001, tt + 0.4); o.connect(g).connect(master); o.start(tt); o.stop(tt + 0.45); }
-      const s = oc.createBufferSource(), f = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = nb; f.type = 'highpass'; f.frequency.value = 8000;
-      g.gain.setValueAtTime(q % 2 ? 0.06 : 0.035, tt + beat / 2); g.gain.exponentialRampToValueAtTime(0.001, tt + beat / 2 + 0.05);
-      s.connect(f).connect(g).connect(master); s.start(tt + beat / 2, Math.random() * 0.5); s.stop(tt + beat / 2 + 0.06);
-    }
+  const noise = (type, freq, vol, len, t) => {
+    const s = oc.createBufferSource(), f = oc.createBiquadFilter(), g = oc.createGain(); s.buffer = nb; f.type = type; f.frequency.value = freq;
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + len); s.connect(f).connect(g).connect(oc.destination); s.start(t, Math.random() * 0.5); s.stop(t + len + 0.02);
+  };
+  for (let i = 0; i < bars * 16; i++) {
+    const t = i * step, [kick, snare, hat] = BEATS[beatIdx].map(p => p[i % 16] === 'x');
+    if (kick) { const o = oc.createOscillator(), g = oc.createGain(); o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(46, t + 0.14); g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.4); o.connect(g).connect(oc.destination); o.start(t); o.stop(t + 0.42); }
+    if (snare) noise('bandpass', 1800, 0.4, 0.18, t);
+    if (hat) noise('highpass', 8000, i % 4 ? 0.09 : 0.06, 0.05, t);
   }
   const out = await oc.startRendering();
   if (st.playing) setPlay(false);
   setSong(out.getChannelData(0), out.getChannelData(1), sr, 'Your beat', { bpm, key, minor, firstBeat: 0 });
+  $('bedBtn').textContent = 'Make a different one';
+  setPlay(true); say(looping ? 'New beat. Your loops came along.' : 'There\'s your beat. Next, tap Bass.');
 }
 
 /* ================= transport ================= */
@@ -788,9 +810,9 @@ function setPlay(on) {
   $('playBtn').textContent = on ? 'Stop' : 'Play'; $('playBtn').classList.toggle('on', on);
   if (on) {
     startClock();
-    if (st.hasSong) { const a = st.firstBeat + (st.lockBars ? Math.max(0, currentSongBar()) * 4 * beatSec() : 0); send({ type: 'jumpAt', sec: st.lockBars ? a : st.firstBeat, frame: frameAt(clock.t0), resetSpeed: true }); }
+    if (st.hasSong) { const a = st.firstBeat + (st.lockBars ? Math.max(0, currentSongBar()) * 4 * beatSec() : 0); send({ type: 'jumpAt', sec: st.lockBars ? a : st.firstBeat, frame: frameAt(clock.t0), resetSpeed: true, hold: true }); }
     send({ type: 'play', on: true });
-  } else { send({ type: 'play', on: false }); stopClock(); }
+  } else { send({ type: 'play', on: false }); send({ type: 'cut' }); stopClock(); band.cut(); }
 }
 const beatSec = () => 60 / st.bpm;
 function bandBeats() { return clock.running ? (st.ctx.currentTime - clock.t0) / beatSec() : 0; }
@@ -827,9 +849,9 @@ function applyWarp() {
   const w = st.warp, dx = w.x - 0.5;
   const sp = Math.abs(dx) < 0.035 ? 1 : Math.pow(2, (dx - Math.sign(dx) * 0.035) * 2.15);
   send({ type: 'speed', v: sp }); w.speed = sp;
-  send({ type: 'param', key: 'memory', value: 0.12 + w.y * 0.88 });
-  send({ type: 'param', key: 'ghost', value: 0.45 + w.y * 0.6 });
-  send({ type: 'param', key: 'velvet', value: 0.22 + w.y * 0.5 });
+  send({ type: 'param', key: 'memory', value: w.y });
+  send({ type: 'param', key: 'ghost', value: w.y });
+  send({ type: 'param', key: 'velvet', value: 0.1 + w.y * 0.6 });
   const fz = w.y > 0.88; if (fz !== w.frz) { w.frz = fz; send({ type: 'freeze', on: fz }); }
 }
 function warpPoint(e) { const r = $('warp').getBoundingClientRect(); return { x: clamp((e.clientX - r.left) / r.width, 0, 1), y: clamp(1 - (e.clientY - r.top) / r.height, 0, 1) }; }
@@ -876,22 +898,30 @@ function labelChords() {
   chordEls.forEach((el, d) => { el.innerHTML = `<b>${chordName(d)}</b><span>${feels[d]}</span>`; });
 }
 function buildChords() {
-  const wrap = $('chordPads');
+  const wrap = $('chordPads'), ringing = new Map();
+  // A tapped chord rings for two beats, or until the next chord. Holding it keeps it going.
+  const letGo = d => {
+    clearTimeout(ringing.get(d)); ringing.delete(d);
+    if (!heldDeg.has(d)) return; heldDeg.delete(d); light(d, false);
+    band.padOff('P' + d, st.ctx.currentTime);
+    record('chords', { on: false, deg: d });
+  };
   for (let d = 0; d < 7; d++) {
     const el = document.createElement('div'); el.className = 'pad'; wrap.append(el); chordEls.push(el);
+    let down = false, since = 0;
     el.addEventListener('pointerdown', e => {
       e.preventDefault(); if (!awake()) return; grab(el, e);
-      heldDeg.add(d); liveChord = d; light(d, true);
-      const notes = chordNotes(d);
-      band.pad('P' + d, notes, $('chordStyle').value, st.ctx.currentTime, 0.85);
+      for (const o of [...ringing.keys()]) letGo(o);
+      down = true; since = performance.now();
+      heldDeg.add(d); light(d, true);
+      const notes = chordNotes(d), now = st.ctx.currentTime;
+      band.pad('P' + d, notes, $('chordStyle').value, now, 0.85);
       record('chords', { on: true, deg: d, notes, key: keyTag() });
     });
     const up = () => {
-      if (!heldDeg.has(d)) return; heldDeg.delete(d); light(d, false);
-      // The very first tap is what turns sound on, so let that chord ring a moment.
-      band.padOff('P' + d, st.ctx.currentTime + (st.ctx.state === 'running' ? 0 : 0.7));
-      if (liveChord === d) liveChord = heldDeg.size ? [...heldDeg].pop() : null;
-      record('chords', { on: false, deg: d });
+      if (!down) return; down = false;
+      const left = since + beatSec() * 2000 - performance.now();
+      if (left > 0) ringing.set(d, setTimeout(() => letGo(d), left)); else letGo(d);
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   }
@@ -915,15 +945,32 @@ function buildDrums() {
   });
 }
 
-/* ================= bass feels ================= */
+/* ================= bass pads ================= */
+const bassEls = [];
+function labelBass() { bassNotes().forEach((n, i) => { bassEls[i].innerHTML = `<b>${noteName(n)}</b><span>${i === 0 ? 'home' : i === 7 ? 'high' : ''}</span>`; }); }
+function flashBass(i) { const el = bassEls[i]; el.classList.add('ghost'); setTimeout(() => el.classList.remove('ghost'), 160); }
 function buildBass() {
-  BASS_FEELS.forEach((f, i) => {
-    const b = document.createElement('button'); b.textContent = f.name; $('bassFeels').append(b);
-    b.addEventListener('click', () => { bass.feel = i; [...$('bassFeels').children].forEach((c, j) => c.classList.toggle('on', j === i)); save(); say(!clock.running ? 'Hit Play, then hold a chord to hear the bass.' : loopChord === null ? 'Now hold a chord. The bass follows it.' : 'Bass: ' + f.name.toLowerCase() + '.'); });
-  });
-  $('bassFeels').children[bass.feel].classList.add('on');
-  $('bassOct').textContent = bass.low ? 'Pitch: low' : 'Pitch: high';
-  $('bassOct').addEventListener('click', () => { bass.low = !bass.low; $('bassOct').textContent = bass.low ? 'Pitch: low' : 'Pitch: high'; save(); });
+  let cur = null; // the note under your finger, or the last one while it still rings
+  // A tapped note rings for one beat, or until the next note. Holding it keeps it going.
+  const end = (n, at) => { band.bassOff(n.v, at); n.ev.len = Math.max(0.5, (at - n.since) / stepDur()); n.until = at; };
+  for (let i = 0; i < 8; i++) {
+    const el = document.createElement('div'); el.className = 'pad'; $('bassPads').append(el); bassEls.push(el);
+    let mine = null;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); if (!awake()) return; grab(el, e);
+      const now = st.ctx.currentTime;
+      if (cur && now < cur.until) end(cur, now);
+      const ev = { i, len: 4 };
+      cur = mine = { v: band.bassOn(bassNotes()[i], now), ev, since: now, until: Infinity };
+      el.classList.add('on'); record('bass', ev);
+    });
+    const up = () => {
+      if (!mine) return; const n = mine; mine = null; el.classList.remove('on');
+      if (n.until === Infinity) end(n, Math.max(st.ctx.currentTime, n.since + beatSec()));
+    };
+    el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  }
+  labelBass();
 }
 
 /* ================= keys strip ================= */
@@ -951,13 +998,13 @@ strip.addEventListener('pointerup', stripUp); strip.addEventListener('pointercan
 
 /* ================= tabs, rec, mute ================= */
 const HOW = {
-  chords: 'Hold a chord to hear it. To loop: tap Loop it, then play.',
-  bass: 'Pick a style. The bass plays under whatever chord you hold or loop.',
-  drums: 'Tap the drums. To loop: tap Loop it, then play. Your beat gets tidied up to the tempo.',
-  keys: 'Tap or slide your finger. To loop: tap Loop it, then play.'
+  drums: 'Make a beat, or tap your own: Loop it, then play.',
+  bass: 'Tap Loop it, then play a bass line. It keeps going while you play chords.',
+  chords: 'Tap a chord and it rings for two beats. Hold it for longer.',
+  keys: 'Tap or slide your finger. Every note fits.'
 };
-function showHow(t) { $('how').textContent = HOW[t]; $('loopSetting').hidden = t === 'bass'; $('loopSetting').style.display = t === 'bass' ? 'none' : ''; }
-showHow('chords');
+function showHow(t) { $('how').textContent = HOW[t]; }
+showHow('drums');
 document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
   document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('show', p.id === 'p-' + b.dataset.t));
@@ -968,11 +1015,10 @@ document.querySelectorAll('[data-rec]').forEach(b => b.addEventListener('click',
 document.querySelectorAll('[data-clear]').forEach(b => b.addEventListener('click', () => { if (awake()) clearRec(b.dataset.clear); }));
 document.querySelectorAll('[data-mute]').forEach(b => b.addEventListener('click', () => {
   const k = b.dataset.mute; band.muted[k] = !band.muted[k]; b.classList.toggle('on', band.muted[k]); b.textContent = band.muted[k] ? 'Unmute' : 'Mute';
-  if (band.buses[k]) band.buses[k].gain.value = band.muted[k] ? 0 : (k === 'bass' ? +$('bassLvl').value : 1);
+  if (band.buses[k]) band.buses[k].gain.value = band.muted[k] ? 0 : (k === 'bass' ? BASS_VOL : 1);
   refreshRec();
 }));
-$('bassLvl').addEventListener('input', () => { if (band.buses.bass && !band.muted.bass) band.buses.bass.gain.value = +$('bassLvl').value; save(); });
-$('echo').addEventListener('input', () => { if (band.echo) band.echo.fbk.gain.value = +$('echo').value; save(); });
+$('echo').addEventListener('input', () => { if (band.echo) band.setEcho(+$('echo').value); save(); });
 for (const id of ['color', 'swing', 'chordStyle']) $(id).addEventListener('change', save);
 
 /* ================= tap tempo ================= */
@@ -1047,7 +1093,7 @@ $('rollBtn').addEventListener('click', async () => {
 setInterval(() => { if (roll.on) { const s = (performance.now() - roll.t0) / 1000; $('rollBtn').textContent = 'Stop ' + Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); } }, 250);
 
 /* ================= buttons ================= */
-$('playBtn').addEventListener('click', async () => { await boot(); setPlay(!st.playing); if (st.playing) say(st.hasSong ? 'Playing. Hold a chord below to join in.' : 'No song yet, but the beat is counting. Play a chord below.'); });
+$('playBtn').addEventListener('click', async () => { await boot(); setPlay(!st.playing); if (st.playing) say(st.hasSong ? 'Playing.' : 'Playing, but there\'s no beat yet. Tap Make me a beat.'); });
 $('loadBtn').addEventListener('click', () => { $('file').value = ''; $('file').click(); });
 $('file').addEventListener('change', e => loadFile(e.target.files[0]));
 $('bedBtn').addEventListener('click', dreamBed);
@@ -1063,7 +1109,7 @@ $('loopLen').addEventListener('change', () => { st.loopBars = +$('loopLen').valu
 document.addEventListener('dragover', e => e.preventDefault());
 document.addEventListener('drop', e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) loadFile(f); });
 for (const m of ['', 'm']) NOTES.forEach((n, i) => { const o = document.createElement('option'); o.value = i + m; o.textContent = n + (m ? ' minor' : ' major'); $('keySel').append(o); });
-$('keySel').addEventListener('change', () => { const v = $('keySel').value; st.minor = v.endsWith('m'); st.key = parseInt(v, 10); labelChords(); drawStrip(); say('Chords and notes now fit ' + $('keySel').selectedOptions[0].textContent + '.'); });
+$('keySel').addEventListener('change', () => { const v = $('keySel').value; st.minor = v.endsWith('m'); st.key = parseInt(v, 10); labelChords(); labelBass(); drawStrip(); say('Bass, chords and melody now fit ' + $('keySel').selectedOptions[0].textContent + '.'); });
 Object.keys(PALS).forEach(k => { const o = document.createElement('option'); o.value = k; o.textContent = k[0] + k.slice(1).toLowerCase(); $('palSel').append(o); });
 $('palSel').addEventListener('change', () => { palette($('palSel').value); save(); drawStrip(); });
 
@@ -1128,7 +1174,7 @@ function drawWarp() {
 }
 function frame(now) {
   const dt = Math.min(0.1, (now - lastF) / 1000); lastF = now;
-  drawTape(dt); drawWarp();
+  if ($('bendBox').open) { drawTape(dt); drawWarp(); }
   requestAnimationFrame(frame);
 }
 
@@ -1136,8 +1182,8 @@ function frame(now) {
 palette(saved.palette || 'OXIDE'); $('palSel').value = st.palette;
 if (saved.loopBars) { st.loopBars = saved.loopBars; $('loopLen').value = saved.loopBars; }
 if (saved.style) $('chordStyle').value = saved.style;
-for (const id of ['color', 'swing', 'echo', 'bassLvl']) if (saved[id] != null) $(id).value = saved[id];
-if (saved.feel != null) bass.feel = saved.feel; if (saved.low != null) bass.low = saved.low;
+for (const id of ['color', 'swing']) if (saved[id] != null) $(id).value = saved[id];
+if (saved.melodyEcho != null) $('echo').value = saved.melodyEcho;
 buildChords(); buildDrums(); buildBass(); refreshRec();
 showKey(); $('bpmRead').textContent = st.bpm;
 addEventListener('resize', drawStrip);
