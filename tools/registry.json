@@ -32,13 +32,13 @@
       "description": "Make a fresh beat, then loop a bass line, chords and a melody over it, one layer at a time and always in key. Quantize a layer or keep your own timing, and drag to slow or speed up everything like tape. Save WAVs. Works offline.",
       "kind": "hosted",
       "path": "jam/",
-      "version": "2.0.0",
+      "version": "2.1.0",
       "status": "live",
       "tags": [
         "audio"
       ],
       "added": "2026-12-22",
-      "updated": "2026-12-24",
+      "updated": "2026-12-26",
       "folder": "audio",
       "home": 17,
       "icon": "🎹"

@@ -64,6 +64,8 @@ input[type=range]{accent-color:var(--a);width:100%;height:32px}
 .rec.armed{animation:blink .5s steps(2) infinite}
 .rec.recording{background:var(--a);color:#000}
 @keyframes blink{50%{opacity:.35}}
+.lagread{flex:1;text-align:right;font-size:13px;opacity:.75}
+#calBtn.on{background:var(--a);color:#000}
 .setting{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .kept:not(:empty){display:grid;gap:8px;margin-top:10px}
 .chip{border:1px solid var(--d);border-radius:10px;padding:6px 6px 6px 12px;display:flex;gap:6px;align-items:center}
@@ -137,6 +139,8 @@ input[type=range]{accent-color:var(--a);width:100%;height:32px}
   <label class="setting" id="loopSetting">Loop length <select id="loopLen"><option value="1">1 bar</option><option value="2" selected>2 bars</option><option value="4">4 bars</option></select></label>
   <div class="knob"><label for="color">Chord richness</label><input id="color" type="range" min="0" max="1" step="0.01" value="0.35"></div>
   <div class="knob"><label for="echo">Melody echo</label><input id="echo" type="range" min="0" max="0.85" step="0.01" value="0"></div>
+  <div class="setting">Timing <span id="lagRead" class="lagread"></span><button id="calBtn">Line it up</button></div>
+  <div class="knob"><label for="nudge">Fine-tune loops<br><small>earlier · later</small></label><input id="nudge" type="range" min="-60" max="60" step="1" value="0" aria-label="Fine-tune loop timing, earlier or later"></div>
   <label class="setting">Screen color <select id="palSel"></select></label>
   <div class="setting">Use a song instead of a beat <button id="loadBtn">Load a song</button></div>
 </details>
@@ -350,7 +354,7 @@ const st = {
 };
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('wollohy-pocket-jam') || '{}'); } catch (e) {}
-function save() { try { localStorage.setItem('wollohy-pocket-jam', JSON.stringify({ palette: st.palette, loopBars: st.loopBars, style: $('chordStyle').value, color: $('color').value, melodyEcho: $('echo').value })); } catch (e) {} }
+function save() { try { localStorage.setItem('wollohy-pocket-jam', JSON.stringify({ palette: st.palette, loopBars: st.loopBars, style: $('chordStyle').value, color: $('color').value, melodyEcho: $('echo').value, lagMs: st.lagMs, nudge: +$('nudge').value })); } catch (e) {} }
 
 /* ================= audio boot ================= */
 let send = () => {};
@@ -404,7 +408,7 @@ registerProcessor('tape-proc', TapeProc);`;
     st.node = node;
     band.init(ctx, node);
     node.connect(ctx.destination);
-    st.ready = true;
+    st.ready = true; showLag();
     try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(w => { st.wake = w; }, () => {}); } catch (e) {}
   })();
   st.booting.catch(() => { st.booting = null; say('Sound couldn\'t start. Close this page and open it again.'); });
@@ -645,7 +649,7 @@ const bars = n => n + (n === 1 ? ' bar' : ' bars');
 function record(k, ev) {
   const L = loopers[k], on = ev.on !== false;
   if (!clock.running || (L.state !== 'recording' && !(L.state === 'armed' && on))) return;
-  const at = Math.max(0, nowStep());
+  const at = Math.max(0, nowStep() - lagSteps());
   if (L.state === 'armed') {
     if (!L.events.length) { L.len = st.loopBars * 16; L.startStep = Math.floor(at / 16) * 16; }
     L.state = 'recording'; L.recEnd = at + L.len; L.open.clear(); refreshRec(); showLeft(k); say('Listening. Keep playing for ' + bars(L.len / 16) + '.');
@@ -653,6 +657,46 @@ function record(k, ev) {
   if (k === 'chords') { if (on) L.open.add(ev.deg); else if (!L.open.delete(ev.deg)) return; }
   putEvent(L, ev, at);
 }
+
+/* ================= timing: you play to what you hear, and what you hear is a little late ================= */
+// Recorded hits are moved earlier by that delay, so loops come back where you meant them.
+function autoLag() { const c = st.ctx; if (!c) return 0.03; const v = (c.outputLatency || 0) + (c.baseLatency || 0); return v > 0.003 && v < 0.5 ? v : 0.03; }
+function lagSec() { return Math.max(0, (st.lagMs != null ? st.lagMs / 1000 : autoLag()) - (+$('nudge').value) / 1000); }
+function lagSteps() { return lagSec() * Math.max(0.05, Math.abs(clock.rate)) / stepDur(); }
+function showLag() {
+  const n = +$('nudge').value, base = st.lagMs != null ? Math.round(st.lagMs) + ' ms measured' : 'auto ' + Math.round(autoLag() * 1000) + ' ms';
+  $('lagRead').textContent = base + (n ? (n > 0 ? ', ' + n + ' later' : ', ' + (-n) + ' earlier') : '');
+}
+const cal = { on: false, clicks: [], taps: [] };
+async function lineUp() {
+  await boot();
+  if (cal.on) return;
+  if (st.playing) setPlay(false);
+  const c = st.ctx, gap = 0.6, start = c.currentTime + 1.2, n = 10;
+  cal.on = true; cal.clicks = []; cal.taps = [];
+  const b = $('calBtn'); b.classList.add('on'); b.textContent = 'Tap with each click';
+  say('Tap the button right on each click. Ten clicks.');
+  for (let i = 0; i < n; i++) {
+    const t = start + i * gap; cal.clicks.push(t);
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.value = i % 4 ? 1200 : 1800; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5, t + 0.002); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+    o.connect(g).connect(band.out); o.start(t); o.stop(t + 0.06);
+  }
+  setTimeout(finishLineUp, (start - c.currentTime + n * gap + 0.4) * 1000);
+}
+function finishLineUp() {
+  cal.on = false; cal.doneAt = performance.now();
+  const b = $('calBtn'); b.classList.remove('on'); b.textContent = 'Line it up';
+  const offs = cal.taps.map(t => { let best = 9; for (const k of cal.clicks.slice(2)) if (Math.abs(t - k) < Math.abs(best)) best = t - k; return best; }).filter(d => d > -0.15 && d < 0.45).sort((a, b) => a - b);
+  if (offs.length < 4) { say('Not enough taps landed near the clicks. Try Line it up again.'); return; }
+  const mid = offs.slice(Math.floor(offs.length * 0.2), Math.ceil(offs.length * 0.8)), avg = mid.reduce((a, b) => a + b, 0) / mid.length;
+  st.lagMs = clamp(Math.round(avg * 1000), 0, 400); $('nudge').value = 0; save(); showLag();
+  say('Lined up. Your delay is about ' + st.lagMs + ' ms. Loops you record now land where you played them.');
+}
+$('calBtn').addEventListener('pointerdown', e => { if (cal.on) { e.preventDefault(); cal.taps.push(st.ctx.currentTime); } });
+$('calBtn').addEventListener('click', () => { if (!cal.on && performance.now() - (cal.doneAt || 0) > 900) lineUp(); });
+$('nudge').addEventListener('input', () => { showLag(); save(); });
+
 function putEvent(L, ev, at) {
   ev.pos = ((at - L.startStep) % L.len + L.len) % L.len; ev.from = Math.floor(at) + L.len; ev.last = -9;
   L.events.push(ev); place(L);
@@ -1268,12 +1312,15 @@ if (saved.loopBars) { st.loopBars = saved.loopBars; $('loopLen').value = saved.l
 if (saved.style) $('chordStyle').value = saved.style;
 if (saved.color != null) $('color').value = saved.color;
 if (saved.melodyEcho != null) $('echo').value = saved.melodyEcho;
+if (saved.lagMs != null) st.lagMs = saved.lagMs;
+if (saved.nudge != null) $('nudge').value = saved.nudge;
+showLag();
 buildChords(); buildDrums(); buildBass(); refreshRec();
 showKey(); $('bpmRead').textContent = st.bpm;
 addEventListener('resize', drawStrip);
 requestAnimationFrame(frame);
 boot().catch(() => {});
-window.__jam = { st, loopers, clock };
+window.__jam = { st, loopers, clock, cal };
 }
 </script>
 </body>
