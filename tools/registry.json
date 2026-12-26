@@ -29,10 +29,10 @@
       "id": "jam",
       "name": "pocket_jam",
       "aka": "Pocket Jam",
-      "description": "Jam over your own finished songs: the tape warps (speed, scratch, lock, reverse, haunt) while chord, bass, drum and keys layers stay locked to their own groove and always in key. Loop layers, keep or roll WAVs. Works offline.",
+      "description": "Make a fresh beat, then loop a bass line, chords and a melody over it, one layer at a time and always in key. Quantize a layer or keep your own timing, and drag to slow or speed up everything like tape. Save WAVs. Works offline.",
       "kind": "hosted",
       "path": "jam/",
-      "version": "1.1.1",
+      "version": "2.0.0",
       "status": "live",
       "tags": [
         "audio"
