@@ -32,16 +32,20 @@
     display: flex;
     flex-direction: column;
     height: 100dvh;
-    padding-top: env(safe-area-inset-top);
-    padding-bottom: env(safe-area-inset-bottom);
   }
+  /* Opened from the Home Screen with the page drawn under the status bar: iOS launches
+     it one status bar short, and blurs roughly the first 40px below the clock. */
+  html.under-bar, html.under-bar body, html.under-bar .app, html.under-bar .sheet-backdrop { height: 100vh; }
+  html.under-bar .sheet-backdrop { bottom: auto; }
+  html.under-bar header { padding-top: calc(env(safe-area-inset-top) + 32px); }
+  html.under-bar .toast { top: calc(env(safe-area-inset-top) + 104px); }
   header {
     flex: 0 0 auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
-    padding: 0.65rem 0.9rem;
+    padding: calc(env(safe-area-inset-top) + 0.65rem) 0.9rem 0.65rem;
     background: var(--panel);
     border-bottom: 1px solid var(--border);
   }
@@ -199,6 +203,7 @@
     flex: 0 0 auto;
     background: var(--panel);
     border-top: 1px solid var(--border);
+    padding-bottom: env(safe-area-inset-bottom);
     display: flex;
     flex-direction: column;
   }
@@ -296,21 +301,28 @@
     gap: 0.35rem;
   }
   .q-item {
-    width: 100%;
-    text-align: left;
-    font-weight: 400;
     display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.45rem 0.6rem;
+    align-items: stretch;
     border-radius: 8px;
     background: var(--panel-2);
     border: 1px solid transparent;
-    font-size: 0.76rem;
+    overflow: hidden;
+    flex: 0 0 auto;
   }
-  .q-item.active { border-color: var(--accent); }
-  .q-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-item button { border: 0; border-radius: 0; background: transparent; }
+  .q-open {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.35rem 0.4rem;
+    text-align: left;
+    font-weight: 400;
+  }
+  .q-thumb { flex: 0 0 44px; width: 44px; height: 44px; border-radius: 4px; background: #000; }
+  .q-remove { flex: 0 0 48px; font-size: 1.1rem; color: var(--muted); border-left: 1px solid var(--border) !important; }
+  .q-name { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .q-status { font-family: monospace; font-size: 0.7rem; color: var(--muted); flex-shrink: 0; }
   .q-status.done { color: var(--ok); }
   .q-status.err { color: var(--warn); }
@@ -381,7 +393,7 @@
       <button type="button" class="tab active" data-tab="presets">Presets</button>
       <button type="button" class="tab" data-tab="sensor">Sensor</button>
       <button type="button" class="tab" data-tab="grade">IG Grade</button>
-      <button type="button" class="tab" data-tab="batch">Batch</button>
+      <button type="button" class="tab" data-tab="batch" id="filesTab">Files</button>
     </div>
 
     <div class="tab-body active" id="tab-presets">
@@ -474,8 +486,8 @@
 
     <div class="tab-body" id="tab-batch">
       <div class="row-2">
-        <button type="button" class="primary" id="batchBtn" disabled>Batch Export (0)</button>
-        <button type="button" id="clearBtn" disabled>Clear Queue</button>
+        <button type="button" class="primary" id="batchBtn" disabled>Export All (0)</button>
+        <button type="button" id="clearBtn" disabled>Remove All</button>
       </div>
       <div class="queue-list" id="queueList"></div>
     </div>
@@ -522,6 +534,7 @@
 
   let queue = [];
   let active = null;
+  let pending = null;                       // photo being opened
   let selectToken = 0;
   let renderToken = 0;
   let splitEnabled = true;
@@ -875,19 +888,22 @@
     renderQueue();
     updateButtons();
     for (const item of added) {
-      if (!queue.includes(item)) return;    // queue was cleared meanwhile
+      if (!queue.includes(item)) continue;  // removed meanwhile
       const result = await selectItem(item);
-      if (result !== 'error') return;
+      if (result !== 'error') break;
     }
+    fillThumbs();
   }
 
   async function selectItem(item) {
     const token = ++selectToken;
+    pending = item;
     let draw;
     try {
       draw = await drawFile(item.file, origCanvas, { maxDim: REF_DIM });
     } catch {
       item.status = 'error';
+      if (token === selectToken) pending = null;
       renderQueue();
       updateButtons();
       if (token === selectToken) toast('Could not open ' + item.name);
@@ -897,6 +913,8 @@
     draw();
     if (item.status === 'error') item.status = 'ready';
     active = item;
+    pending = null;
+    if (!item.thumb) item.thumb = makeThumb(origCanvas);
     canvas.width = origCanvas.width;
     canvas.height = origCanvas.height;
     $('dropCard').style.display = 'none';
@@ -925,22 +943,111 @@
   if (window.ResizeObserver) new ResizeObserver(fitStage).observe($('dropZone'));
   window.addEventListener('resize', fitStage);
 
-  // ---- Queue ----
+  // Home Screen app drawn under the status bar? (see .under-bar in the styles)
+  const insetProbe = document.createElement('div');
+  insetProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;height:env(safe-area-inset-top)';
+  document.body.appendChild(insetProbe);
+  function checkBar() {
+    const installed = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+    document.documentElement.classList.toggle('under-bar', installed && insetProbe.offsetHeight > 0);
+  }
+  checkBar();
+  window.addEventListener('resize', checkBar);
+  window.addEventListener('pageshow', checkBar);
+
+  // ---- Files ----
+  function makeThumb(source) {
+    const t = document.createElement('canvas');
+    t.className = 'q-thumb';
+    t.width = t.height = 96;
+    const side = Math.min(source.width, source.height);
+    const c = t.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(source, (source.width - side) / 2, (source.height - side) / 2, side, side, 0, 0, 96, 96);
+    return t;
+  }
+
+  // Fills in thumbnails one photo at a time, and flags files that will not open.
+  let thumbing = false;
+  async function fillThumbs() {
+    if (thumbing) return;
+    thumbing = true;
+    const scratch = document.createElement('canvas');
+    let item;
+    while (!busy && (item = queue.find(q => !q.thumb && q.status !== 'error'))) {
+      try {
+        (await drawFile(item.file, scratch, { maxDim: 240 }))();
+        if (!item.thumb) item.thumb = makeThumb(scratch);
+      } catch {
+        item.status = 'error';
+        updateButtons();
+      }
+      renderQueue();
+      await nextTask();
+    }
+    scratch.width = scratch.height = 0;
+    thumbing = false;
+  }
+
+  function showEmpty() {
+    selectToken++;
+    renderToken++;
+    clearTimeout(fullTimer);
+    active = pending = null;
+    $('stage').classList.remove('active');
+    $('dropCard').style.display = '';
+  }
+
+  async function removeItem(item) {
+    const i = queue.indexOf(item);
+    if (busy || i < 0) return;
+    queue.splice(i, 1);
+    const wasShown = item === active || item === pending;
+    if (wasShown) {
+      const next = queue.slice(i).concat(queue.slice(0, i).reverse()).filter(q => q.status !== 'error');
+      showEmpty();
+      renderQueue();
+      updateButtons();
+      for (const q of next) {
+        if (await selectItem(q) !== 'error') return;
+      }
+      return;
+    }
+    renderQueue();
+    updateButtons();
+  }
+
   function renderQueue() {
     const list = $('queueList');
     list.textContent = '';
+    $('filesTab').textContent = queue.length ? `Files (${queue.length})` : 'Files';
     queue.forEach(item => {
-      const row = document.createElement('button');
-      row.type = 'button';
+      const row = document.createElement('div');
       row.className = 'q-item' + (item === active ? ' active' : '');
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.className = 'q-open';
+      let thumb = item.thumb;
+      if (!thumb) {
+        thumb = document.createElement('span');
+        thumb.className = 'q-thumb';
+      }
       const name = document.createElement('span');
       name.className = 'q-name';
       name.textContent = item.name;
       const status = document.createElement('span');
       status.className = 'q-status' + (item.status === 'exported' ? ' done' : item.status === 'error' ? ' err' : '');
-      status.textContent = item.status;
-      row.append(name, status);
-      row.addEventListener('click', () => { if (!busy) selectItem(item); });
+      status.textContent = item.status === 'error' ? "can't open" : item === active && item.status === 'ready' ? 'showing' : item.status;
+      open.append(thumb, name, status);
+      open.addEventListener('click', () => { if (!busy) selectItem(item); });
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'q-remove';
+      remove.textContent = '\u00d7';
+      remove.setAttribute('aria-label', 'Remove ' + item.name);
+      remove.disabled = busy;
+      remove.addEventListener('click', () => removeItem(item));
+      row.append(open, remove);
       list.appendChild(row);
     });
   }
@@ -953,19 +1060,14 @@
     $('holdOrigBtn').disabled = !active;
     $('batchBtn').disabled = usable === 0 || busy;
     $('clearBtn').disabled = queue.length === 0 || busy;
-    $('batchBtn').textContent = busy ? 'Working...' : `Batch Export (${usable})`;
+    $('batchBtn').textContent = busy ? 'Working...' : `Export All (${usable})`;
     $('saveBtn').textContent = busy ? 'Working...' : 'Save JPG';
   }
 
   $('clearBtn').addEventListener('click', () => {
     if (busy) return;
-    selectToken++;
-    renderToken++;
-    clearTimeout(fullTimer);
     queue = [];
-    active = null;
-    $('stage').classList.remove('active');
-    $('dropCard').style.display = '';
+    showEmpty();
     renderQueue();
     updateButtons();
   });
@@ -1386,7 +1488,9 @@
     } finally {
       busy = false;
       setProgress(0);
+      renderQueue();
       updateButtons();
+      fillThumbs();
     }
     if (failed) toast(failed === 1 ? '1 photo could not be exported' : failed + ' photos could not be exported');
     if (results.length) deliver(results);
