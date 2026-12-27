@@ -102,7 +102,7 @@
       "description": "Make a photo look like it came off a cheap camera sensor: grain, soft smoothing, color fringing, lens bulge and a faded IG grade. Compare before and after, save one JPG or a whole batch. Nothing is uploaded. Works offline.",
       "kind": "hosted",
       "path": "cmos/",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "status": "live",
       "tags": [
         "image"

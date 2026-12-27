@@ -398,14 +398,23 @@
         <button type="submit" class="primary">Save</button>
         <button type="button" id="presetCancel">Cancel</button>
       </form>
+      <form class="preset-form" id="pasteForm" hidden>
+        <input type="text" id="pasteText" placeholder="Paste preset text here" aria-label="Preset text" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+        <button type="submit" class="primary">Add</button>
+        <button type="button" id="pasteCancel">Cancel</button>
+      </form>
+      <div class="row-2">
+        <button type="button" id="splitToggleBtn" disabled>Split: ON</button>
+        <button type="button" id="holdOrigBtn" disabled>Hold Original</button>
+      </div>
+      <div class="row-2">
+        <button type="button" id="copyPresetBtn">Copy Preset</button>
+        <button type="button" id="pastePresetBtn">Paste Preset</button>
+      </div>
       <button type="button" id="deletePresetBtn" hidden>Delete Preset</button>
       <div class="slider-row">
         <div class="slider-meta"><span>Split Slider</span><span id="val-split">50%</span></div>
         <input type="range" id="splitRange" min="0" max="100" step="1" value="50">
-      </div>
-      <div class="row-2">
-        <button type="button" id="splitToggleBtn" disabled>Split: ON</button>
-        <button type="button" id="holdOrigBtn" disabled>Hold Original</button>
       </div>
     </div>
 
@@ -633,7 +642,7 @@
     }
   }
 
-  $('savePresetBtn').addEventListener('click', () => showPresetForm(true));
+  $('savePresetBtn').addEventListener('click', () => { showPasteForm(false); showPresetForm(true); });
   $('presetCancel').addEventListener('click', () => showPresetForm(false));
   $('presetForm').addEventListener('submit', e => {
     e.preventDefault();
@@ -664,6 +673,82 @@
     lastSaved = '';
     renderSaved();
     setPresetChip(null);
+  });
+
+  // A preset as one line of text: pocket_cmos noise=2.2 soften=18 ... name=Gas Station
+  function presetToText() {
+    const chip = document.querySelector('.preset-chip.active');
+    const name = chip ? chip.textContent : lastSaved || 'My Look';
+    return 'pocket_cmos ' + SLIDERS.map(k => k + '=' + parseFloat($(k).value)).join(' ') + ' name=' + name;
+  }
+
+  // Finds a preset line inside any text. Values are held to each slider's range.
+  function textToPreset(text) {
+    const m = /pocket_cmos((?:\s+[a-z]+=-?[\d.]+)+)(?:\s+name=([^\r\n]*))?/i.exec(text || '');
+    if (!m) return null;
+    const values = {};
+    for (const [, key, raw] of m[1].matchAll(/([a-z]+)=(-?[\d.]+)/gi)) {
+      const k = key.toLowerCase(), v = parseFloat(raw);
+      if (!SLIDERS.includes(k) || !Number.isFinite(v)) continue;
+      values[k] = Math.min(parseFloat($(k).max), Math.max(parseFloat($(k).min), v));
+    }
+    if (!Object.keys(values).length) return null;
+    return { name: (m[2] || '').trim().slice(0, 24).trim() || 'Pasted', values };
+  }
+
+  function addPastedPreset(text) {
+    const preset = textToPreset(text);
+    if (!preset) return false;
+    // Fill anything the line left out from the sliders, so the preset is complete.
+    SLIDERS.forEach(k => { if (!(k in preset.values)) preset.values[k] = parseFloat($(k).value); });
+    const list = readSaved();
+    const find = n => list.find(p => p.name.toLowerCase() === n.toLowerCase());
+    const same = p => SLIDERS.every(k => p.values[k] === preset.values[k]);
+    // Never overwrite a different preset that happens to share the name.
+    const base = preset.name;
+    for (let n = 2; find(preset.name) && !same(find(preset.name)); n++) preset.name = base.slice(0, 20) + ' ' + n;
+    const existing = find(preset.name);
+    if (existing) preset.name = existing.name;
+    else if (!storeSaved(list.concat(preset))) return true;
+    lastSaved = preset.name;
+    renderSaved();
+    applyPreset(preset.values, 'saved:' + preset.name);
+    toast(existing ? 'You already have ' + preset.name : 'Added ' + preset.name);
+    return true;
+  }
+
+  function showPasteForm(open, text = '') {
+    $('pasteForm').hidden = !open;
+    $('pasteText').value = text;
+    if (open) { $('pasteText').focus(); $('pasteText').select(); }
+    else $('pasteText').blur();
+  }
+
+  $('copyPresetBtn').addEventListener('click', async () => {
+    const text = presetToText();
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Preset copied as text');
+    } catch {
+      showPresetForm(false);
+      showPasteForm(true, text);            // blocked: show it selected, ready to copy by hand
+      toast('Copy the text below');
+    }
+  });
+
+  $('pastePresetBtn').addEventListener('click', async () => {
+    showPresetForm(false);
+    let text = '';
+    try { text = await navigator.clipboard.readText(); } catch { /* not allowed: use the box */ }
+    if (addPastedPreset(text)) { showPasteForm(false); return; }
+    showPasteForm(true);
+    if (text) toast('No preset on the clipboard');
+  });
+  $('pasteCancel').addEventListener('click', () => showPasteForm(false));
+  $('pasteForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if (addPastedPreset($('pasteText').value)) showPasteForm(false);
+    else toast('That is not a pocket_cmos preset');
   });
 
   saved = readSaved();
