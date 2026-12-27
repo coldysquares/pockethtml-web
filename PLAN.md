@@ -43,6 +43,8 @@ Working plan for making Nick's apps one place he can open from his phone, with p
 
 - 2026-12-26: Pocket Jam 2.0. It is now for jamming over beats it makes, one layer on screen at a time: Beat, Bass, Chords, Melody. The bass is played and looped like the other layers. Beats are drums only, rolled fresh from eight styles, and exactly 8 bars long. Nothing is snapped unless Quantize is on for that layer, and turning it off brings the played timing back. The band's clock and pitch ride on the tape position reported by TapeCore, so bending slows or speeds every layer together. The random replay of old sound (memory and ghost) is off unless the bend box is dragged up, and Stop silences everything. Loading a song moved to Settings.
 
+- 2026-12-27: pocket_cmos added as a hosted tool (IMAGE folder), from Nick's sensor_sim_pocket_v2.html. Rule for any photo tool: don't use canvas `filter` (iPhone Safari ignores it), size effects from a fixed reference so the export matches the preview, and keep exports under 4096 x 4096 pixels.
+
 ## Offline survey (2026-11-07, from the live pages)
 - Have a service worker: PocketPDF, PocketMP3, Aether Alchemist, Systems & Chaos Lab, Rhinoceros. Only PocketPDF and PocketMP3 are marked offline so far; the other three need a check.
 - No service worker (need signal): Pitchback, Tabbycat, Local Songbook, Slopscore Lab, TED LAB, Wollohy Playground, Wollohy archive, Clip Studio, Local Tools, Wiki Constellation, Astrograph, GUVs, Saperli Popette, STATERoom, NickOS, Packet Now, Task Keeper.

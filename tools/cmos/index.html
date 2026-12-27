@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1a1a1a">
+<title>pocket_cmos</title>
+<style>
+  :root {
+    --bg: #111111;
+    --panel: #1a1a1a;
+    --panel-2: #242424;
+    --border: rgba(255, 255, 255, 0.11);
+    --text: #e8e6e3;
+    --muted: #a1a1aa;
+    --accent: #d97736;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  header {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 0.9rem;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    margin: 0;
+    font: 700 1rem ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: 0.02em;
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .hdr-actions {
+    display: flex;
+    gap: 0.4rem;
+    align-items: center;
+  }
+  button {
+    font: inherit;
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem 0.7rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    cursor: pointer;
+    min-height: 40px;
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  button:active:not(:disabled) { transform: translateY(1px); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: #17100a;
+  }
+  button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
+  /* Viewport / Stage */
+  .stage-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 0.65rem;
+    gap: 0.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .drop-card {
+    width: 100%;
+    max-width: 440px;
+    border: 2px dashed var(--border);
+    border-radius: 14px;
+    padding: 2rem 1.25rem;
+    text-align: center;
+    background: rgba(255, 255, 255, 0.02);
+    cursor: pointer;
+  }
+  .drop-card.dragover {
+    border-color: var(--accent);
+    background: rgba(217, 119, 54, 0.12);
+  }
+  .drop-card strong { display: block; font-size: 0.95rem; margin-bottom: 0.35rem; }
+  .drop-card small { color: var(--muted); font-size: 0.78rem; line-height: 1.4; display: block; }
+
+  .stage {
+    position: relative;
+    display: none;
+    max-width: 100%;
+    max-height: 100%;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: ew-resize;
+  }
+  .stage.active { display: block; }
+  canvas {
+    display: block;
+    border-radius: 4px;
+    background: #000;
+  }
+  .divider {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    margin-left: -1px;
+    width: 2px;
+    background: #fff;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+    cursor: ew-resize;
+  }
+  .divider.hidden { display: none; }
+  .handle {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    width: 38px;
+    height: 38px;
+    border-radius: 999px;
+    background: var(--panel);
+    border: 2px solid #fff;
+    display: grid;
+    place-items: center;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+  .badge {
+    position: absolute;
+    top: 8px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 0.65rem;
+    font-weight: 700;
+    background: rgba(9, 9, 11, 0.75);
+    border: 1px solid var(--border);
+    pointer-events: none;
+  }
+  .badge.l { left: 8px; }
+  .badge.r { right: 8px; }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    top: calc(env(safe-area-inset-top) + 72px);
+    transform: translateX(-50%);
+    background: rgba(20, 20, 22, 0.96);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 0.45rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+    z-index: 40;
+    white-space: nowrap;
+  }
+  .toast.show { opacity: 1; }
+  .progress { height: 3px; flex: 0 0 auto; background: transparent; }
+  .progress i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--accent) 0 8px, transparent 8px 10px); }
+  .sheet-info { color: var(--muted); font: 0.74rem ui-monospace, Menlo, monospace; }
+
+  /* Mobile Dock */
+  .dock {
+    flex: 0 0 auto;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+  }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 0.65rem 0.25rem;
+    font-size: 0.74rem;
+    font-weight: 700;
+    border-bottom: 2px solid transparent;
+  }
+  .tab.active {
+    color: var(--text);
+    border-bottom-color: var(--accent);
+    background: rgba(217, 119, 54, 0.08);
+  }
+  .tab-body {
+    padding: 0.75rem 0.9rem;
+    height: min(236px, 34dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: none;
+    flex-direction: column;
+    gap: 0.7rem;
+  }
+  .tab-body.active { display: flex; }
+
+  .preset-row {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+  }
+  .preset-chip {
+    flex: 0 0 auto;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.75rem;
+  }
+  .preset-chip.active {
+    border-color: var(--accent);
+    background: rgba(217, 119, 54, 0.24);
+  }
+
+  .slider-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+  }
+  .slider-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.75rem;
+    color: var(--muted);
+  }
+  .slider-meta span:last-child {
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  input[type="range"] {
+    width: 100%;
+    height: 28px;
+    accent-color: var(--accent);
+    margin: 0;
+  }
+
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem;
+  }
+  .queue-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+  .q-item {
+    width: 100%;
+    text-align: left;
+    font-weight: 400;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.45rem 0.6rem;
+    border-radius: 8px;
+    background: var(--panel-2);
+    border: 1px solid transparent;
+    font-size: 0.76rem;
+  }
+  .q-item.active { border-color: var(--accent); }
+  .q-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-status { font-family: monospace; font-size: 0.7rem; color: var(--muted); flex-shrink: 0; }
+  .q-status.done { color: var(--ok); }
+  .q-status.err { color: var(--warn); }
+
+  /* Native save sheet fallback for WKWebView / PocketHTML */
+  .sheet-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.72);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    z-index: 50;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 100%;
+    max-width: 520px;
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    border-radius: 16px 16px 0 0;
+    padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+  .sheet img {
+    max-height: 45dvh;
+    width: 100%;
+    object-fit: contain;
+    border-radius: 8px;
+    background: #000;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>pocket_cmos</h1>
+    <div class="hdr-actions">
+      <button type="button" id="loadBtn">Load</button>
+      <button type="button" class="primary" id="saveBtn" disabled>Save JPG</button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*,.heic,.heif" multiple hidden>
+  </header>
+  <div class="progress" aria-hidden="true"><i id="progressFill"></i></div>
+
+  <main class="stage-wrap" id="dropZone">
+    <div class="drop-card" id="dropCard" role="button" tabindex="0">
+      <strong>+ Load photos</strong>
+      <small>Cheap-sensor noise, lens faults and a faded IG grade.<br>Works offline. Photos stay on this phone.</small>
+    </div>
+
+    <div class="stage" id="stage">
+      <canvas id="canvas"></canvas>
+      <div class="badge l" id="badgeOrig">ORIG</div>
+      <div class="badge r" id="badgeSim">ISP</div>
+      <div class="divider" id="divider">
+        <div class="handle" aria-hidden="true">||</div>
+      </div>
+    </div>
+  </main>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <section class="dock">
+    <div class="tabs" role="tablist">
+      <button type="button" class="tab active" data-tab="presets">Presets</button>
+      <button type="button" class="tab" data-tab="sensor">Sensor</button>
+      <button type="button" class="tab" data-tab="grade">IG Grade</button>
+      <button type="button" class="tab" data-tab="batch">Batch</button>
+    </div>
+
+    <div class="tab-body active" id="tab-presets">
+      <div class="preset-row">
+        <button type="button" class="preset-chip active" data-preset="ig">IG Default</button>
+        <button type="button" class="preset-chip" data-preset="indoor">Indoor</button>
+        <button type="button" class="preset-chip" data-preset="daylight">Daylight</button>
+        <button type="button" class="preset-chip" data-preset="lowlight">Low-Light</button>
+        <button type="button" class="preset-chip" data-preset="default">Sensor Only</button>
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Split Slider</span><span id="val-split">50%</span></div>
+        <input type="range" id="splitRange" min="0" max="100" step="1" value="50">
+      </div>
+      <div class="row-2">
+        <button type="button" id="splitToggleBtn" disabled>Split: ON</button>
+        <button type="button" id="holdOrigBtn" disabled>Hold Original</button>
+      </div>
+    </div>
+
+    <div class="tab-body" id="tab-sensor">
+      <div class="slider-row">
+        <div class="slider-meta"><span>CMOS Noise</span><span id="val-noise">2.2%</span></div>
+        <input type="range" id="noise" min="0" max="8" step="0.2" value="2.2">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>AI Smooth / Denoise</span><span id="val-soften">18%</span></div>
+        <input type="range" id="soften" min="0" max="50" step="1" value="18">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>ISP Edge Sharpen</span><span id="val-sharpen">20%</span></div>
+        <input type="range" id="sharpen" min="0" max="100" step="5" value="20">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Chromatic Aberration</span><span id="val-ca">0.5 px</span></div>
+        <input type="range" id="ca" min="0" max="3" step="0.25" value="0.5">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Barrel Distortion</span><span id="val-distortion">1%</span></div>
+        <input type="range" id="distortion" min="0" max="5" step="0.25" value="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Black Point Lift</span><span id="val-blacklift">5</span></div>
+        <input type="range" id="blacklift" min="0" max="12" step="1" value="5">
+      </div>
+    </div>
+
+    <div class="tab-body" id="tab-grade">
+      <div class="slider-row">
+        <div class="slider-meta"><span>Tone Roll-Off</span><span id="val-rolloff">45%</span></div>
+        <input type="range" id="rolloff" min="0" max="100" step="1" value="45">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Sat / Vibrance Pull</span><span id="val-satpull">55%</span></div>
+        <input type="range" id="satpull" min="0" max="100" step="1" value="55">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Warmth</span><span id="val-warmth">28</span></div>
+        <input type="range" id="warmth" min="-50" max="60" step="1" value="28">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Tint (Green -)</span><span id="val-tint">-12</span></div>
+        <input type="range" id="tint" min="-40" max="40" step="1" value="-12">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>Light Vignette</span><span id="val-vignette">18%</span></div>
+        <input type="range" id="vignette" min="0" max="60" step="1" value="18">
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta"><span>JPEG Quality</span><span id="val-jpeg">88%</span></div>
+        <input type="range" id="jpeg" min="70" max="98" step="1" value="88">
+      </div>
+    </div>
+
+    <div class="tab-body" id="tab-batch">
+      <div class="row-2">
+        <button type="button" class="primary" id="batchBtn" disabled>Batch Export (0)</button>
+        <button type="button" id="clearBtn" disabled>Clear Queue</button>
+      </div>
+      <div class="queue-list" id="queueList"></div>
+    </div>
+  </section>
+</div>
+
+<div class="sheet-backdrop" id="sheetBackdrop">
+  <div class="sheet">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <strong id="sheetTitle" style="font-size:0.86rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">Exported JPEG</strong>
+      <button type="button" id="sheetClose">Close</button>
+    </div>
+    <img id="sheetImg" alt="Exported JPEG preview">
+    <div class="sheet-info" id="sheetInfo"></div>
+    <div class="row-2" id="sheetActions">
+      <button type="button" class="primary" id="sheetShareBtn">Share / Save</button>
+      <button type="button" id="sheetDlBtn">Download</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const PRESETS = {
+    default:  { noise: 2.2, soften: 18, sharpen: 25, ca: 1.0, distortion: 1.5, blacklift: 3,  rolloff: 0,  satpull: 0,  warmth: 0,  tint: 0,   vignette: 0  },
+    indoor:   { noise: 3.2, soften: 24, sharpen: 20, ca: 1.5, distortion: 2.0, blacklift: 7,  rolloff: 20, satpull: 15, warmth: 12, tint: -4,  vignette: 12 },
+    daylight: { noise: 1.0, soften: 10, sharpen: 35, ca: 0.5, distortion: 1.0, blacklift: 1,  rolloff: 10, satpull: 5,  warmth: 4,  tint: 0,   vignette: 6  },
+    lowlight: { noise: 5.4, soften: 30, sharpen: 15, ca: 2.0, distortion: 2.2, blacklift: 10, rolloff: 25, satpull: 25, warmth: 16, tint: -6,  vignette: 22 },
+    ig:       { noise: 2.2, soften: 18, sharpen: 20, ca: 0.5, distortion: 1.0, blacklift: 5,  rolloff: 45, satpull: 55, warmth: 28, tint: -12, vignette: 18 }
+  };
+
+  // Every pixel-sized effect (grain, blur, sharpen, color fringe) is defined at this
+  // long edge and scaled from it, so a full-size export looks like the preview.
+  const REF_DIM = 1600;
+  const DRAFT_DIM = 640;                    // quick render while a slider is moving
+  const MAX_EXPORT_PIXELS = 4096 * 4096;    // iPhone canvas limit
+
+  const $ = id => document.getElementById(id);
+  const fileInput = $('fileInput');
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  const workCanvas = document.createElement('canvas');
+  const origCanvas = document.createElement('canvas');
+
+  let queue = [];
+  let active = null;
+  let selectToken = 0;
+  let renderToken = 0;
+  let splitEnabled = true;
+  let splitPos = 0.5;
+  let holdingOrig = false;
+  let draggingSplit = false;
+  let busy = false;
+  let draftRaf = 0;
+  let fullTimer = 0;
+  let sheetFiles = [];
+  let sheetUrl = '';
+
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function setProgress(p) { $('progressFill').style.width = Math.round(p * 100) + '%'; }
+
+  function isImageFile(file) {
+    if (!file) return false;
+    if (file.type && file.type.startsWith('image/')) return true;
+    return /\.(jpe?g|png|webp|gif|heic|heif|bmp|avif)$/i.test(file.name || '');
+  }
+
+  // ---- Tabs, presets, sliders ----
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+      document.querySelectorAll('.tab-body').forEach(b => b.classList.toggle('active', b.id === 'tab-' + tab.dataset.tab));
+    });
+  });
+
+  function formatVal(id, v) {
+    if (id === 'ca') return v + ' px';
+    if (id === 'blacklift' || id === 'warmth' || id === 'tint') return String(v);
+    return v + '%';
+  }
+
+  function setPresetChip(name) {
+    document.querySelectorAll('.preset-chip').forEach(c => c.classList.toggle('active', c.dataset.preset === name));
+  }
+
+  document.querySelectorAll('.preset-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      Object.entries(PRESETS[chip.dataset.preset]).forEach(([k, v]) => {
+        $(k).value = String(v);
+        $('val-' + k).textContent = formatVal(k, v);
+      });
+      setPresetChip(chip.dataset.preset);
+      scheduleRender();
+    });
+  });
+
+  ['noise', 'soften', 'sharpen', 'ca', 'distortion', 'blacklift', 'rolloff', 'satpull', 'warmth', 'tint', 'vignette', 'jpeg'].forEach(id => {
+    const el = $(id);
+    el.addEventListener('input', () => {
+      $('val-' + id).textContent = formatVal(id, el.value);
+      if (id !== 'jpeg') {
+        setPresetChip(null);
+        scheduleRender();
+      }
+    });
+  });
+
+  function getSettings() {
+    const n = id => parseFloat($(id).value);
+    return {
+      noiseAmt: n('noise') / 100,
+      softenAmt: n('soften') / 100,
+      sharpenAmt: n('sharpen') / 100,
+      caShift: n('ca'),
+      distAmt: n('distortion') / 100,
+      blackLift: n('blacklift'),
+      rolloff: n('rolloff') / 100,
+      satpull: n('satpull') / 100,
+      warmth: n('warmth'),
+      tint: n('tint'),
+      vignette: n('vignette') / 100,
+      jpegQuality: n('jpeg') / 100
+    };
+  }
+
+  // ---- Loading ----
+  function openPicker() {
+    if (window.PocketHTML && typeof window.PocketHTML.pickImages === 'function') {
+      window.PocketHTML.pickImages();
+      return;
+    }
+    fileInput.click();
+  }
+
+  $('loadBtn').addEventListener('click', openPicker);
+  $('dropCard').addEventListener('click', openPicker);
+  $('dropCard').addEventListener('keydown', e => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(); }
+  });
+
+  window.addEventListener('dragover', e => { e.preventDefault(); $('dropCard').classList.add('dragover'); });
+  window.addEventListener('dragleave', () => $('dropCard').classList.remove('dragover'));
+  window.addEventListener('drop', e => {
+    e.preventDefault();
+    $('dropCard').classList.remove('dragover');
+    takeFiles(e.dataTransfer.files);
+  });
+  fileInput.addEventListener('change', () => {
+    takeFiles(fileInput.files);
+    fileInput.value = '';
+  });
+
+  function takeFiles(list) {
+    const all = Array.from(list || []);
+    const files = all.filter(isImageFile);
+    if (files.length) addFiles(files);
+    else if (all.length) toast('Those are not photos');
+  }
+
+  function loadImage(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => (img.naturalWidth ? resolve(img) : reject(new Error('Empty image')));
+      img.onerror = () => reject(new Error('Decode failed'));
+      img.src = src;
+    });
+  }
+
+  // Decodes the photo and draws it onto target, no larger than the given limits.
+  // Only one full-size photo is ever held in memory, however long the queue is.
+  async function drawFile(file, target, { maxDim = Infinity, maxPixels = Infinity } = {}) {
+    const url = URL.createObjectURL(file);
+    let img;
+    try {
+      try {
+        img = await loadImage(url);
+      } catch {
+        const data = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Read failed'));
+          reader.readAsDataURL(file);
+        });
+        img = await loadImage(data);
+      }
+      const W = img.naturalWidth, H = img.naturalHeight;
+      const scale = Math.min(1, maxDim / Math.max(W, H), Math.sqrt(maxPixels / (W * H)));
+      const w = Math.max(1, Math.floor(W * scale)), h = Math.max(1, Math.floor(H * scale));
+      return () => {
+        target.width = w;
+        target.height = h;
+        const c = target.getContext('2d', { willReadFrequently: true });
+        c.fillStyle = '#fff';               // JPEG has no transparency
+        c.fillRect(0, 0, w, h);
+        c.imageSmoothingQuality = 'high';
+        c.drawImage(img, 0, 0, w, h);
+        img.src = '';
+        URL.revokeObjectURL(url);
+        return { w, h, resized: scale < 1 };
+      };
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw error;
+    }
+  }
+
+  async function addFiles(files) {
+    const added = files.map(file => ({
+      file,
+      name: file.name || 'photo',
+      baseName: (file.name || 'photo').replace(/\.[^/.]+$/, ''),
+      status: 'ready'
+    }));
+    queue.push(...added);
+    renderQueue();
+    updateButtons();
+    for (const item of added) {
+      if (!queue.includes(item)) return;    // queue was cleared meanwhile
+      const result = await selectItem(item);
+      if (result !== 'error') return;
+    }
+  }
+
+  async function selectItem(item) {
+    const token = ++selectToken;
+    let draw;
+    try {
+      draw = await drawFile(item.file, origCanvas, { maxDim: REF_DIM });
+    } catch {
+      item.status = 'error';
+      renderQueue();
+      updateButtons();
+      if (token === selectToken) toast('Could not open ' + item.name);
+      return 'error';
+    }
+    if (token !== selectToken) return 'stale';
+    draw();
+    if (item.status === 'error') item.status = 'ready';
+    active = item;
+    canvas.width = origCanvas.width;
+    canvas.height = origCanvas.height;
+    $('dropCard').style.display = 'none';
+    $('stage').classList.add('active');
+    fitStage();
+    syncBadges();
+    renderDraft();
+    renderFull();
+    renderQueue();
+    updateButtons();
+    return 'ok';
+  }
+
+  // Sizes the photo to the space it has. CSS percentages can't do this for tall photos.
+  function fitStage() {
+    if (!active) return;
+    const wrap = $('dropZone');
+    const cs = getComputedStyle(wrap);
+    const aw = wrap.clientWidth - parseFloat(cs.paddingLeft) * 2;
+    const ah = wrap.clientHeight - parseFloat(cs.paddingTop) * 2;
+    const k = Math.min(aw / canvas.width, ah / canvas.height);
+    if (!(k > 0)) return;
+    canvas.style.width = Math.floor(canvas.width * k) + 'px';
+    canvas.style.height = Math.floor(canvas.height * k) + 'px';
+  }
+  if (window.ResizeObserver) new ResizeObserver(fitStage).observe($('dropZone'));
+  window.addEventListener('resize', fitStage);
+
+  // ---- Queue ----
+  function renderQueue() {
+    const list = $('queueList');
+    list.textContent = '';
+    queue.forEach(item => {
+      const row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'q-item' + (item === active ? ' active' : '');
+      const name = document.createElement('span');
+      name.className = 'q-name';
+      name.textContent = item.name;
+      const status = document.createElement('span');
+      status.className = 'q-status' + (item.status === 'exported' ? ' done' : item.status === 'error' ? ' err' : '');
+      status.textContent = item.status;
+      row.append(name, status);
+      row.addEventListener('click', () => { if (!busy) selectItem(item); });
+      list.appendChild(row);
+    });
+  }
+
+  function updateButtons() {
+    const usable = queue.filter(q => q.status !== 'error').length;
+    $('loadBtn').disabled = busy;
+    $('saveBtn').disabled = !active || busy;
+    $('splitToggleBtn').disabled = !active;
+    $('holdOrigBtn').disabled = !active;
+    $('batchBtn').disabled = usable === 0 || busy;
+    $('clearBtn').disabled = queue.length === 0 || busy;
+    $('batchBtn').textContent = busy ? 'Working...' : `Batch Export (${usable})`;
+    $('saveBtn').textContent = busy ? 'Working...' : 'Save JPG';
+  }
+
+  $('clearBtn').addEventListener('click', () => {
+    if (busy) return;
+    selectToken++;
+    renderToken++;
+    clearTimeout(fullTimer);
+    queue = [];
+    active = null;
+    $('stage').classList.remove('active');
+    $('dropCard').style.display = '';
+    renderQueue();
+    updateButtons();
+  });
+
+  // ---- Compare ----
+  function syncBadges() {
+    const show = splitEnabled && !holdingOrig;
+    $('divider').classList.toggle('hidden', !show);
+    $('badgeOrig').style.display = holdingOrig || (show && splitPos > 0.15) ? '' : 'none';
+    $('badgeSim').style.display = !holdingOrig && (!splitEnabled || splitPos < 0.85) ? '' : 'none';
+  }
+
+  function setSplit(ratio) {
+    splitPos = Math.min(1, Math.max(0, ratio));
+    const pct = Math.round(splitPos * 100);
+    $('splitRange').value = String(pct);
+    $('val-split').textContent = pct + '%';
+    $('divider').style.left = splitPos * 100 + '%';
+    syncBadges();
+    drawComposite();
+  }
+
+  $('splitRange').addEventListener('input', e => setSplit(parseInt(e.target.value, 10) / 100));
+
+  $('splitToggleBtn').addEventListener('click', () => {
+    splitEnabled = !splitEnabled;
+    $('splitToggleBtn').textContent = splitEnabled ? 'Split: ON' : 'Split: OFF';
+    syncBadges();
+    drawComposite();
+  });
+
+  // Drag anywhere on the photo to move the split.
+  const stage = $('stage');
+  function splitFromEvent(e) {
+    const rect = canvas.getBoundingClientRect();
+    if (rect.width) setSplit((e.clientX - rect.left) / rect.width);
+  }
+  stage.addEventListener('pointerdown', e => {
+    if (!splitEnabled || !e.isPrimary) return;
+    e.preventDefault();
+    draggingSplit = true;
+    try { stage.setPointerCapture(e.pointerId); } catch {}
+    splitFromEvent(e);
+  });
+  stage.addEventListener('pointermove', e => { if (draggingSplit && e.isPrimary) splitFromEvent(e); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => stage.addEventListener(t, () => { draggingSplit = false; }));
+
+  function setHold(h) {
+    if (holdingOrig === h) return;
+    holdingOrig = h;
+    syncBadges();
+    drawComposite();
+  }
+  const holdBtn = $('holdOrigBtn');
+  holdBtn.addEventListener('pointerdown', () => setHold(true));
+  ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach(t => holdBtn.addEventListener(t, () => setHold(false)));
+  holdBtn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); setHold(true); } });
+  holdBtn.addEventListener('keyup', () => setHold(false));
+  holdBtn.addEventListener('contextmenu', e => e.preventDefault());
+
+  // ---- Image pipeline ----
+  // Grain comes from fixed tiles, so it holds still while other sliders move and
+  // the export carries the same grain as the preview.
+  const FINE = 1021, CLUMP = 509;
+  let grain = null;
+  function getGrain() {
+    if (grain) return grain;
+    let a = 0x9e3779b9;
+    const rnd = () => {
+      a = (a + 0x6d2b79f5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const n = FINE * FINE;
+    grain = { luma: new Float32Array(n), red: new Float32Array(n), blue: new Float32Array(n), clump: new Float32Array(CLUMP * CLUMP) };
+    for (let i = 0; i < n; i++) {
+      grain.luma[i] = (rnd() + rnd() - 1) * 0.5;
+      grain.red[i] = rnd() - 0.5;
+      grain.blue[i] = rnd() - 0.5;
+    }
+    for (let i = 0; i < grain.clump.length; i++) grain.clump[i] = ((rnd() + rnd() + rnd()) / 3 - 0.5) * 2 * 0.7;
+    return grain;
+  }
+
+  function blurRows(src, dst, w, r, y0, y1) {
+    const n = 1 / (2 * r + 1);
+    for (let y = y0; y < y1; y++) {
+      const o = y * w * 4;
+      for (let c = 0; c < 3; c++) {
+        const first = src[o + c], last = src[o + (w - 1) * 4 + c];
+        let sum = first * (r + 1);
+        for (let i = 1; i <= r; i++) sum += i < w ? src[o + i * 4 + c] : last;
+        for (let x = 0; x < w; x++) {
+          dst[o + x * 4 + c] = sum * n;
+          const add = x + r + 1, sub = x - r;
+          sum += (add < w ? src[o + add * 4 + c] : last) - (sub >= 0 ? src[o + sub * 4 + c] : first);
+        }
+      }
+    }
+  }
+
+  function blurCols(src, dst, w, h, r, sums, y0, y1) {
+    const n = 1 / (2 * r + 1), row = w * 4;
+    if (y0 === 0) {
+      sums.fill(0);
+      for (let j = -r; j <= r; j++) {
+        const o = Math.min(h - 1, Math.max(0, j)) * row;
+        for (let i = 0; i < row; i++) sums[i] += src[o + i];
+      }
+    }
+    for (let y = y0; y < y1; y++) {
+      const o = y * row;
+      const add = Math.min(h - 1, y + r + 1) * row, sub = Math.max(0, y - r) * row;
+      for (let i = 0; i < row; i++) {
+        dst[o + i] = sums[i] * n;
+        sums[i] += src[add + i] - src[sub + i];
+      }
+    }
+  }
+
+  function mixRows(data, blurred, amt, from, to) {
+    for (let i = from; i < to; i++) data[i] += (blurred[i] - data[i]) * amt;
+  }
+
+  // Barrel distortion and color fringing in one resample. Both are radial, and the
+  // result is zoomed just enough that the corners never run off the photo.
+  function warpRows(src, dst, w, h, s, k, y0, y1) {
+    const cx = (w - 1) / 2, cy = (h - 1) / 2;
+    const maxR = Math.sqrt(cx * cx + cy * cy) || 1;
+    const ca = s.caShift * k / maxR;
+    const zoom = 1 / ((1 + s.distAmt) * (1 + ca));
+    const fringe = [1 + ca, 1, 1 - ca];
+    const mx = w - 1, my = h - 1, row = w * 4;
+    for (let y = y0; y < y1; y++) {
+      const py = y - cy, dy = py / maxR;
+      for (let x = 0; x < w; x++) {
+        const px = x - cx, dx = px / maxR;
+        const f = (1 + s.distAmt * (dx * dx + dy * dy)) * zoom;
+        const d = y * row + x * 4;
+        for (let c = 0; c < 3; c++) {
+          const g = f * fringe[c];
+          let sx = cx + px * g, sy = cy + py * g;
+          sx = sx < 0 ? 0 : sx > mx ? mx : sx;
+          sy = sy < 0 ? 0 : sy > my ? my : sy;
+          const ix = sx | 0, iy = sy | 0, fx = sx - ix, fy = sy - iy;
+          const p = iy * row + ix * 4 + c;
+          const qx = ix < mx ? 4 : 0, qy = iy < my ? row : 0;
+          const top = src[p] + (src[p + qx] - src[p]) * fx;
+          const bot = src[p + qy] + (src[p + qy + qx] - src[p + qy]) * fx;
+          dst[d + c] = top + (bot - top) * fy;
+        }
+      }
+    }
+  }
+
+  function gradeRows(src, dst, w, h, s, k, y0, y1) {
+    const cx = w / 2, cy = h / 2, maxR = Math.sqrt(cx * cx + cy * cy) || 1;
+    const row = w * 4;
+    const step = Math.max(1, Math.round(k)), stepX = step * 4;
+    const sharp = s.sharpenAmt * 0.45;
+    const lift = s.blackLift, liftScale = (255 - lift) / 255;
+    const roll = s.rolloff * 0.35;
+    const addR = s.warmth * 0.9 - s.tint * 0.35;
+    const addG = s.tint * 0.85;
+    const addB = -(s.warmth * 0.9 + s.tint * 0.35);
+    const { luma, red, blue, clump } = getGrain();
+    const amp = s.noiseAmt * 255, chroma = s.noiseAmt * 90;
+    const smooth = k > 1.01;
+    // Blending between grain cells flattens them, so bigger exports get it back here.
+    const comp = smooth ? 1 + 0.8 * Math.min(1, (k - 1) / 0.6) : 1;
+    const inv = 1 / k;
+
+    for (let y = y0; y < y1; y++) {
+      const up = (y >= step ? -step : -y) * row;
+      const down = (y + step < h ? step : h - 1 - y) * row;
+      const gy = y * inv, gyi = gy | 0, gyf = gy - gyi;
+      const fy0 = (gyi % FINE) * FINE, fy1 = ((gyi + 1) % FINE) * FINE;
+      const hy = gy * 0.5, hyi = hy | 0, hyf = hy - hyi;
+      const cy0 = (hyi % CLUMP) * CLUMP, cy1 = ((hyi + 1) % CLUMP) * CLUMP;
+      const vy = (y - cy) / maxR;
+
+      for (let x = 0; x < w; x++) {
+        const i = y * row + x * 4;
+        let r = src[i], g = src[i + 1], b = src[i + 2];
+
+        if (sharp > 0) {
+          const L = x >= step ? -stepX : -x * 4, R = x + step < w ? stepX : (w - 1 - x) * 4;
+          const dr = r - (src[i + up] + src[i + down] + src[i + L] + src[i + R]) * 0.25;
+          const dg = g - (src[i + 1 + up] + src[i + 1 + down] + src[i + 1 + L] + src[i + 1 + R]) * 0.25;
+          const db = b - (src[i + 2 + up] + src[i + 2 + down] + src[i + 2 + L] + src[i + 2 + R]) * 0.25;
+          if (dr > 3 || dr < -3) { r += dr * sharp; r = r < 0 ? 0 : r > 255 ? 255 : r; }
+          if (dg > 3 || dg < -3) { g += dg * sharp; g = g < 0 ? 0 : g > 255 ? 255 : g; }
+          if (db > 3 || db < -3) { b += db * sharp; b = b < 0 ? 0 : b > 255 ? 255 : b; }
+        }
+
+        if (lift > 0) {
+          r = lift + r * liftScale;
+          g = lift + g * liftScale;
+          b = lift + b * liftScale;
+        }
+        if (roll > 0) {
+          r += roll * (30.6 - r * r / 255);
+          g += roll * (30.6 - g * g / 255);
+          b += roll * (30.6 - b * b / 255);
+        }
+        r += addR; g += addG; b += addB;
+
+        if (s.satpull > 0) {
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const maxC = r > g ? (r > b ? r : b) : (g > b ? g : b);
+          const minC = r < g ? (r < b ? r : b) : (g < b ? g : b);
+          let sat = maxC > 0 ? (maxC - minC) / maxC : 0;
+          if (sat > 1) sat = 1;
+          const keep = 1 - Math.min(0.92, s.satpull * 0.85 * (0.55 + (1 - sat) * 0.45));
+          r = lum + (r - lum) * keep;
+          g = lum + (g - lum) * keep;
+          b = lum + (b - lum) * keep;
+        }
+
+        if (amp > 0) {
+          const gx = x * inv, gxi = gx | 0;
+          const x0 = gxi % FINE;
+          const hx = gx * 0.5, hxi = hx | 0, c0 = hxi % CLUMP;
+          let nl, nr, nb, nc;
+          if (smooth) {
+            const x1 = x0 + 1 === FINE ? 0 : x0 + 1, fx = gx - gxi;
+            const w11 = fx * gyf, w10 = fx - w11, w01 = gyf - w11, w00 = 1 - fx - w01;
+            const a = fy0 + x0, e = fy0 + x1, m = fy1 + x0, q = fy1 + x1;
+            nl = luma[a] * w00 + luma[e] * w10 + luma[m] * w01 + luma[q] * w11;
+            nr = red[a] * w00 + red[e] * w10 + red[m] * w01 + red[q] * w11;
+            nb = blue[a] * w00 + blue[e] * w10 + blue[m] * w01 + blue[q] * w11;
+          } else {
+            nl = luma[fy0 + x0]; nr = red[fy0 + x0]; nb = blue[fy0 + x0];
+          }
+          nc = clump[cy0 + c0];
+          if (smooth) {
+            // Clumps are flat 2x2 blocks in the preview; soften only their seams when enlarged.
+            const c1 = c0 + 1 === CLUMP ? 0 : c0 + 1;
+            const u = hx - hxi, tx = u < 0.6 ? 0 : (u - 0.6) * 2.5, ty = hyf < 0.6 ? 0 : (hyf - 0.6) * 2.5;
+            const t0 = nc + (clump[cy0 + c1] - nc) * tx;
+            const t1 = clump[cy1 + c0] + (clump[cy1 + c1] - clump[cy1 + c0]) * tx;
+            nc = t0 + (t1 - t0) * ty;
+          }
+          const sw = 1.4 - (0.299 * r + 0.587 * g + 0.114 * b) / 255 * 0.8;
+          const n = (nl * comp + nc) * amp * sw, cw = chroma * sw * comp;
+          r += n + nr * cw;
+          g += n;
+          b += n + nb * cw;
+        }
+
+        if (s.vignette > 0) {
+          const vx = (x - cx) / maxR;
+          const dist = Math.sqrt(vx * vx + vy * vy);
+          if (dist > 0.35) {
+            const v = 1 - s.vignette * Math.pow((dist - 0.35) / 0.65, 1.6);
+            r *= v; g *= v; b *= v;
+          }
+        }
+
+        dst[i] = r; dst[i + 1] = g; dst[i + 2] = b;   // clamped by the array type
+      }
+    }
+  }
+
+  // Yields progress (0 to 1) between chunks of rows so the screen stays alive.
+  function* pipeline(source, target, s) {
+    const w = source.width, h = source.height;
+    const k = Math.max(w, h) / REF_DIM > 1 ? Math.max(w, h) / REF_DIM : 1;
+    const small = Math.min(1, source._refScale || 1);
+    const sctx = source.getContext('2d', { willReadFrequently: true });
+    let img = sctx.getImageData(0, 0, w, h);
+    let out = sctx.createImageData(w, h);
+    out.data.fill(255);
+    const chunk = Math.max(16, Math.ceil(120000 / w));
+    const passes = [];
+
+    if (s.softenAmt > 0) {
+      const sigma = 1.2 * k * small;
+      const r = Math.round((Math.sqrt(6 * sigma * sigma + 1) - 1) / 2);
+      if (r > 0) {
+        const tmp = new Uint8ClampedArray(img.data.length);
+        const sums = new Float64Array(w * 4);
+        passes.push((a, b) => blurRows(img.data, out.data, w, r, a, b));
+        passes.push((a, b) => blurCols(out.data, tmp, w, h, r, sums, a, b));
+        passes.push((a, b) => blurRows(tmp, out.data, w, r, a, b));
+        passes.push((a, b) => blurCols(out.data, tmp, w, h, r, sums, a, b));
+        passes.push((a, b) => mixRows(img.data, tmp, s.softenAmt, a * w * 4, b * w * 4));
+      }
+    }
+    if (s.distAmt > 0 || s.caShift > 0) {
+      passes.push((a, b) => {
+        warpRows(img.data, out.data, w, h, s, k * small, a, b);
+        if (b === h) { const t = img; img = out; out = t; }
+      });
+    }
+    passes.push((a, b) => gradeRows(img.data, out.data, w, h, s, k, a, b));
+
+    for (let p = 0; p < passes.length; p++) {
+      for (let y = 0; y < h; y += chunk) {
+        passes[p](y, Math.min(h, y + chunk));
+        yield (p + Math.min(1, (y + chunk) / h)) / passes.length;
+      }
+    }
+    // The blur passes used out as scratch, alpha included.
+    const d = out.data;
+    for (let i = 3; i < d.length; i += 4) d[i] = 255;
+    target.width = w;
+    target.height = h;
+    target.getContext('2d').putImageData(out, 0, 0);
+  }
+
+  const nextTask = () => new Promise(r => setTimeout(r, 0));
+
+  async function runPipeline(source, target, s, { onProgress, cancelled } = {}) {
+    let last = performance.now();
+    for (const p of pipeline(source, target, s)) {
+      if (performance.now() - last < 24) continue;
+      if (onProgress) onProgress(p);
+      await nextTask();
+      if (cancelled && cancelled()) return false;
+      last = performance.now();
+    }
+    return true;
+  }
+
+  // ---- Preview: a small instant draft while sliding, then the real thing ----
+  const draftSource = document.createElement('canvas');
+  function renderDraft() {
+    const W = origCanvas.width, H = origCanvas.height;
+    const scale = Math.min(1, DRAFT_DIM / Math.max(W, H));
+    draftSource.width = Math.max(1, Math.round(W * scale));
+    draftSource.height = Math.max(1, Math.round(H * scale));
+    draftSource._refScale = scale;
+    draftSource.getContext('2d', { willReadFrequently: true }).drawImage(origCanvas, 0, 0, draftSource.width, draftSource.height);
+    for (const _ of pipeline(draftSource, workCanvas, getSettings())) { /* run to the end */ }
+    drawComposite();
+  }
+
+  async function renderFull() {
+    const token = ++renderToken;
+    const target = document.createElement('canvas');
+    const done = await runPipeline(origCanvas, target, getSettings(), { cancelled: () => token !== renderToken });
+    if (!done || token !== renderToken || !active) return;
+    workCanvas.width = target.width;
+    workCanvas.height = target.height;
+    workCanvas.getContext('2d').drawImage(target, 0, 0);
+    drawComposite();
+  }
+
+  function scheduleRender() {
+    if (!active) return;
+    renderToken++;                          // stop any full render of older settings
+    clearTimeout(fullTimer);
+    fullTimer = setTimeout(renderFull, 160);
+    if (draftRaf) return;
+    draftRaf = requestAnimationFrame(() => {
+      draftRaf = 0;
+      if (active) renderDraft();
+    });
+  }
+
+  function drawComposite() {
+    if (!active) return;
+    const w = canvas.width, h = canvas.height;
+    if (holdingOrig) {
+      ctx.drawImage(origCanvas, 0, 0, w, h);
+      return;
+    }
+    ctx.drawImage(workCanvas, 0, 0, w, h);
+    const sx = splitEnabled ? Math.round(w * splitPos) : 0;
+    if (sx > 0) ctx.drawImage(origCanvas, 0, 0, sx, h, 0, 0, sx, h);
+  }
+
+  // ---- Export ----
+  async function exportItem(item, s, usedNames, onProgress) {
+    const source = document.createElement('canvas');
+    const out = document.createElement('canvas');
+    try {
+      const size = (await drawFile(item.file, source, { maxPixels: MAX_EXPORT_PIXELS }))();
+      await runPipeline(source, out, s, { onProgress });
+      const blob = await new Promise(resolve => out.toBlob(resolve, 'image/jpeg', s.jpegQuality));
+      if (!blob) throw new Error('JPEG failed');
+      // iPhone calls many photos "image.jpg", so number the repeats.
+      let name = `${item.baseName}_cam.jpg`;
+      for (let n = 2; usedNames.has(name); n++) name = `${item.baseName}_cam_${n}.jpg`;
+      usedNames.add(name);
+      return { file: new File([blob], name, { type: 'image/jpeg' }), ...size };
+    } finally {
+      source.width = source.height = out.width = out.height = 0;   // hand the memory back now
+    }
+  }
+
+  async function exportItems(items) {
+    if (busy || !items.length) return;
+    busy = true;
+    updateButtons();
+    const s = getSettings();
+    const names = new Set();
+    const results = [];
+    let failed = 0;
+    try {
+      for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        item.status = 'processing';
+        renderQueue();
+        setProgress(i / items.length);
+        await nextTask();
+        try {
+          results.push(await exportItem(item, s, names, p => setProgress((i + p) / items.length)));
+          item.status = 'exported';
+        } catch {
+          item.status = 'error';
+          failed++;
+        }
+        renderQueue();
+      }
+    } finally {
+      busy = false;
+      setProgress(0);
+      updateButtons();
+    }
+    if (failed) toast(failed === 1 ? '1 photo could not be exported' : failed + ' photos could not be exported');
+    if (results.length) deliver(results);
+  }
+
+  $('saveBtn').addEventListener('click', () => { if (active) exportItems([active]); });
+  $('batchBtn').addEventListener('click', () => exportItems(queue.filter(q => q.status !== 'error')));
+
+  function deliver(results) {
+    if (window.PocketHTML && typeof window.PocketHTML.saveJPEG === 'function') {
+      results.forEach(({ file }) => {
+        const reader = new FileReader();
+        reader.onload = () => window.PocketHTML.saveJPEG(file.name, reader.result);
+        reader.readAsDataURL(file);
+      });
+      toast('Saved via PocketHTML');
+      return;
+    }
+    openSheet(results);
+  }
+
+  const canShare = files => !!(navigator.share && navigator.canShare && navigator.canShare({ files }));
+
+  // One sheet for one photo or fifty. Sharing has to start from a fresh tap, and iPhone
+  // blocks a run of automatic downloads, so a batch waits here for that tap.
+  function openSheet(results) {
+    closeSheet();
+    sheetFiles = results.map(r => r.file);
+    const many = results.length > 1;
+    const mb = sheetFiles.reduce((n, f) => n + f.size, 0) / 1048576;
+    $('sheetTitle').textContent = many ? results.length + ' photos ready' : sheetFiles[0].name;
+    $('sheetInfo').textContent = (many ? '' : `${results[0].w} x ${results[0].h} · `) + mb.toFixed(1) + ' MB' +
+      (results.some(r => r.resized) ? ' · scaled down to fit the phone limit' : '');
+    sheetUrl = URL.createObjectURL(sheetFiles[0]);
+    $('sheetImg').src = sheetUrl;
+    const share = canShare(sheetFiles);
+    $('sheetShareBtn').style.display = share ? '' : 'none';
+    $('sheetShareBtn').textContent = many ? 'Share / Save All' : 'Share / Save';
+    $('sheetDlBtn').textContent = many ? 'Download All' : 'Download';
+    $('sheetDlBtn').classList.toggle('primary', !share);
+    $('sheetActions').style.gridTemplateColumns = share ? '' : '1fr';
+    $('sheetBackdrop').classList.add('open');
+  }
+
+  function closeSheet() {
+    $('sheetBackdrop').classList.remove('open');
+    $('sheetImg').removeAttribute('src');
+    if (sheetUrl) URL.revokeObjectURL(sheetUrl);
+    sheetUrl = '';
+    sheetFiles = [];
+  }
+
+  $('sheetClose').addEventListener('click', closeSheet);
+  $('sheetBackdrop').addEventListener('click', e => { if (e.target === $('sheetBackdrop')) closeSheet(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+
+  $('sheetShareBtn').addEventListener('click', async () => {
+    try {
+      await navigator.share({ files: sheetFiles });
+    } catch (error) {
+      if (error.name !== 'AbortError') toast('Sharing failed. Try Download.');   // closing the share sheet is fine
+    }
+  });
+
+  $('sheetDlBtn').addEventListener('click', async () => {
+    for (const file of sheetFiles.slice()) {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file.name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      await new Promise(r => setTimeout(r, 350));
+    }
+  });
+})();
+</script>
+</body>
+</html>
