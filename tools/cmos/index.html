@@ -248,6 +248,21 @@
     background: rgba(217, 119, 54, 0.24);
   }
 
+  .save-chip { border-style: dashed; color: var(--accent); }
+  .preset-chip { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .preset-form { display: flex; gap: 0.4rem; }
+  .preset-form[hidden] { display: none; }
+  .preset-form input {
+    flex: 1 1 auto;
+    min-width: 0;
+    font: 16px ui-monospace, Menlo, monospace;
+    color: var(--text);
+    background: #000;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.4rem 0.6rem;
+  }
+
   .slider-row {
     display: flex;
     flex-direction: column;
@@ -376,7 +391,14 @@
         <button type="button" class="preset-chip" data-preset="daylight">Daylight</button>
         <button type="button" class="preset-chip" data-preset="lowlight">Low-Light</button>
         <button type="button" class="preset-chip" data-preset="default">Sensor Only</button>
+        <button type="button" class="preset-chip save-chip" id="savePresetBtn">+ Save Preset</button>
       </div>
+      <form class="preset-form" id="presetForm" hidden>
+        <input type="text" id="presetName" maxlength="24" placeholder="Name this preset" aria-label="Preset name" autocomplete="off" enterkeyhint="done">
+        <button type="submit" class="primary">Save</button>
+        <button type="button" id="presetCancel">Cancel</button>
+      </form>
+      <button type="button" id="deletePresetBtn" hidden>Delete Preset</button>
       <div class="slider-row">
         <div class="slider-meta"><span>Split Slider</span><span id="val-split">50%</span></div>
         <input type="range" id="splitRange" min="0" max="100" step="1" value="50">
@@ -533,22 +555,121 @@
     return v + '%';
   }
 
-  function setPresetChip(name) {
-    document.querySelectorAll('.preset-chip').forEach(c => c.classList.toggle('active', c.dataset.preset === name));
+  const SLIDERS = ['noise', 'soften', 'sharpen', 'ca', 'distortion', 'blacklift', 'rolloff', 'satpull', 'warmth', 'tint', 'vignette', 'jpeg'];
+
+  // Saved presets: [{ name, values }], kept in this browser.
+  const PRESET_KEY = 'pocket_cmos:presets:v1';
+  let saved = [];
+  let lastSaved = '';                       // last saved preset used, offered as the name to update
+  let deleteTimer = 0;
+
+  function readSaved() {
+    try {
+      const list = JSON.parse(localStorage.getItem(PRESET_KEY) || '[]');
+      return Array.isArray(list) ? list.filter(p => p && typeof p.name === 'string' && p.values) : [];
+    } catch { return []; }
   }
 
-  document.querySelectorAll('.preset-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      Object.entries(PRESETS[chip.dataset.preset]).forEach(([k, v]) => {
-        $(k).value = String(v);
-        $('val-' + k).textContent = formatVal(k, v);
-      });
-      setPresetChip(chip.dataset.preset);
-      scheduleRender();
+  function storeSaved(list) {
+    try {
+      localStorage.setItem(PRESET_KEY, JSON.stringify(list));
+    } catch {
+      toast('This browser will not save presets here');
+      return false;
+    }
+    saved = list;
+    return true;
+  }
+
+  function disarmDelete() {
+    clearTimeout(deleteTimer);
+    deleteTimer = 0;
+    $('deletePresetBtn').textContent = 'Delete Preset';
+  }
+
+  function setPresetChip(name) {
+    document.querySelectorAll('.preset-chip').forEach(c => c.classList.toggle('active', !!name && c.dataset.preset === name));
+    disarmDelete();
+    $('deletePresetBtn').hidden = !(name && name.startsWith('saved:'));
+  }
+
+  function applyPreset(values, chipName) {
+    SLIDERS.forEach(k => {
+      if (!Number.isFinite(values[k])) return;
+      $(k).value = String(values[k]);
+      $('val-' + k).textContent = formatVal(k, $(k).value);
     });
+    setPresetChip(chipName);
+    scheduleRender();
+  }
+
+  document.querySelectorAll('[data-preset]').forEach(chip => {
+    chip.addEventListener('click', () => { lastSaved = ''; applyPreset(PRESETS[chip.dataset.preset], chip.dataset.preset); });
   });
 
-  ['noise', 'soften', 'sharpen', 'ca', 'distortion', 'blacklift', 'rolloff', 'satpull', 'warmth', 'tint', 'vignette', 'jpeg'].forEach(id => {
+  function renderSaved() {
+    document.querySelectorAll('.preset-chip[data-saved]').forEach(c => c.remove());
+    saved.forEach(p => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'preset-chip';
+      chip.dataset.saved = '';
+      chip.dataset.preset = 'saved:' + p.name;
+      chip.textContent = p.name;
+      chip.addEventListener('click', () => { lastSaved = p.name; applyPreset(p.values, 'saved:' + p.name); });
+      $('savePresetBtn').before(chip);
+    });
+  }
+
+  function showPresetForm(open) {
+    $('presetForm').hidden = !open;
+    $('savePresetBtn').hidden = open;
+    if (open) {
+      $('presetName').value = lastSaved;
+      $('presetName').focus();
+      $('presetName').select();
+    } else {
+      $('presetName').blur();
+    }
+  }
+
+  $('savePresetBtn').addEventListener('click', () => showPresetForm(true));
+  $('presetCancel').addEventListener('click', () => showPresetForm(false));
+  $('presetForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const name = $('presetName').value.trim();
+    if (!name) { $('presetName').focus(); return; }
+    const values = {};
+    SLIDERS.forEach(k => { values[k] = parseFloat($(k).value); });
+    const list = readSaved();
+    const i = list.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+    if (i >= 0) list[i] = { name, values };
+    else list.push({ name, values });
+    if (!storeSaved(list)) return;
+    lastSaved = name;
+    renderSaved();
+    setPresetChip('saved:' + name);
+    showPresetForm(false);
+    toast((i >= 0 ? 'Updated ' : 'Saved ') + name);
+  });
+
+  $('deletePresetBtn').addEventListener('click', () => {
+    if (!deleteTimer) {
+      $('deletePresetBtn').textContent = 'Tap again to delete ' + lastSaved;
+      deleteTimer = setTimeout(disarmDelete, 3000);
+      return;
+    }
+    if (!storeSaved(readSaved().filter(p => p.name !== lastSaved))) return;
+    toast('Deleted ' + lastSaved);
+    lastSaved = '';
+    renderSaved();
+    setPresetChip(null);
+  });
+
+  saved = readSaved();
+  renderSaved();
+
+  SLIDERS.forEach(id => {
     const el = $(id);
     el.addEventListener('input', () => {
       $('val-' + id).textContent = formatVal(id, el.value);
