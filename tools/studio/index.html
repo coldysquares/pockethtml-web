@@ -11,8 +11,10 @@ $('copy').onclick=()=>navigator.clipboard.writeText($('text').textContent);
 $('export').onclick=()=>{const a=document.createElement('a');const u=URL.createObjectURL(new Blob([$('text').textContent],{type:'text/plain'}));a.href=u;a.download=(file?.name||'audio').replace(/\.[^.]+$/,'')+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
 
 /* ---------- Shared helpers ---------- */
-const MB_URL='https://cdn.jsdelivr.net/npm/mediabunny@1.64.0/dist/bundles/mediabunny.min.mjs';
-const LAME_URL='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
+// Served from this site, not a CDN: Safari refuses a CDN module whenever the reply lacks a CORS header.
+// mediabunny 1.64.0, lamejs 1.2.1
+const MB_URL='/tools/studio/vendor/mediabunny.min.mjs';
+const LAME_URL='/tools/studio/vendor/lame.min.js';
 let MB=null;async function mediabunny(){if(!MB)MB=await import(MB_URL);return MB}
 let lameReady=null;function loadLame(){if(window.lamejs)return Promise.resolve();if(!lameReady)lameReady=new Promise((ok,bad)=>{const s=document.createElement('script');s.src=LAME_URL;s.onload=ok;s.onerror=()=>{lameReady=null;bad(Error('MP3 encoder could not download. Check your connection.'))};document.head.append(s)});return lameReady}
 const tick=()=>new Promise(r=>setTimeout(r,0));
