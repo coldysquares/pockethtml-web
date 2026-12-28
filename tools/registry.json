@@ -138,13 +138,13 @@
       "description": "Your own Pocket Studio, no login: shrink video, pull audio out of video, master for SoundCloud (5 presets), transcribe songs. Everything stays on this phone.",
       "kind": "hosted",
       "path": "studio/",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "status": "live",
       "tags": [
         "audio"
       ],
       "added": "2026-12-03",
-      "updated": "2026-12-03",
+      "updated": "2026-12-27",
       "icon": "🎛",
       "home": 2,
       "folder": "audio",
